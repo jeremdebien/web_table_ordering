@@ -260,10 +260,12 @@ class _AddItemBottomSheetState extends State<AddItemBottomSheet> {
     final hasSpecialInstructions = _groups.isNotEmpty || _optionGroups.isNotEmpty;
     final showInstructionsSection = _loadingInstructions || hasSpecialInstructions;
 
-    // Adaptive hero image height:
-    // When there are no special instructions, expand image to 350px for an appealing visual spotlight.
-    // When there are special instructions, use a 250px hero height to keep options visible above the fold.
-    final double heroImageHeight = showInstructionsSection ? 250.0 : 350.0;
+    // Hero height follows the sheet width (4:3) so the full-width sheet never
+    // crops the image to a slit, capped by screen height to keep the options
+    // visible (tighter cap when there are instructions to show).
+    final screen = MediaQuery.of(context).size;
+    final double heroCap = screen.height * (showInstructionsSection ? 0.4 : 0.5);
+    final double heroImageHeight = (screen.width * 0.75).clamp(200.0, heroCap < 200 ? 200.0 : heroCap);
 
     return Container(
       decoration: const BoxDecoration(
@@ -277,13 +279,17 @@ class _AddItemBottomSheetState extends State<AddItemBottomSheet> {
         ),
         child: ConstrainedBox(
           constraints: BoxConstraints(
-            maxHeight: MediaQuery.of(context).size.height * 0.92,
+            minHeight: screen.height * 0.5,
+            maxHeight: screen.height * 0.92,
           ),
           child: Column(
             mainAxisSize: MainAxisSize.min,
+            // Short content: keep the action bar pinned to the bottom.
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
               // Scrollable Content (begins right at the top rounded edge of the bottom sheet)
-              Expanded(
+              // Flexible: sheet shrinks to its content, capped by maxHeight above.
+              Flexible(
                 child: SingleChildScrollView(
                   physics: const BouncingScrollPhysics(),
                   child: Column(

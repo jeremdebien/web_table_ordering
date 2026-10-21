@@ -986,10 +986,14 @@ class _MenuPageState extends State<MenuPage> {
       enableDrag: true,
       backgroundColor: Colors.transparent,
       barrierColor: Colors.black.withValues(alpha: 0.55),
-      constraints: const BoxConstraints(maxWidth: 540),
+      // Full width (overrides Material 3's 640px sheet cap).
+      constraints: const BoxConstraints(),
       builder: (context) {
-        return SizedBox(
-          height: MediaQuery.of(context).size.height * 0.9,
+        // Sized to its items, capped at 90% of the screen.
+        return ConstrainedBox(
+          constraints: BoxConstraints(
+            maxHeight: MediaQuery.of(context).size.height * 0.9,
+          ),
           child: CartSummary(kiosk: widget.kiosk),
         );
       },
@@ -1043,7 +1047,8 @@ class _MenuPageState extends State<MenuPage> {
       isScrollControlled: true,
       backgroundColor: Colors.transparent,
       barrierColor: Colors.black.withValues(alpha: 0.5),
-      constraints: const BoxConstraints(maxWidth: 500),
+      // Full width (overrides Material 3's 640px sheet cap).
+      constraints: const BoxConstraints(),
       builder: (_) => AddItemBottomSheet(
         item: item,
         instructionsFuture: _loadInstructions(item),

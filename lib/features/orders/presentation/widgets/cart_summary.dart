@@ -64,14 +64,17 @@ class _CartSummaryState extends State<CartSummary> {
           // Likewise for items the POS made unavailable since they were added.
           final isGuestFacing =
               state.errorMessage == SplitTableException.friendlyMessage ||
-                  state.errorMessage == CartBloc.unavailableItemsMessage;
+              state.errorMessage == CartBloc.unavailableItemsMessage;
           ScaffoldMessenger.of(context).showSnackBar(
             SnackBar(
-              content: Text(isGuestFacing
-                  ? state.errorMessage!
-                  : 'Failed to submit order: ${state.errorMessage}'),
-              backgroundColor:
-                  isGuestFacing ? Colors.orange.shade800 : Colors.red.shade700,
+              content: Text(
+                isGuestFacing
+                    ? state.errorMessage!
+                    : 'Failed to submit order: ${state.errorMessage}',
+              ),
+              backgroundColor: isGuestFacing
+                  ? Colors.orange.shade800
+                  : Colors.red.shade700,
               behavior: SnackBarBehavior.floating,
             ),
           );
@@ -80,19 +83,23 @@ class _CartSummaryState extends State<CartSummary> {
       builder: (context, state) {
         final cartItems = state.items;
 
-        final draftItems = cartItems.where((i) => i.originalQuantity == 0).toList();
+        final draftItems = cartItems
+            .where((i) => i.originalQuantity == 0)
+            .toList();
         final kitchenItems = cartItems
             .where((i) => i.originalQuantity > 0 && !i.isServed)
             .toList();
         final servedItems = cartItems.where((i) => i.isServed).toList();
         final hasSubmittedItems = cartItems.any((i) => i.originalQuantity > 0);
 
-        final subtotal = state.activeOrderTotalAmount +
+        final subtotal =
+            state.activeOrderTotalAmount +
             state.pendingOrderTotalAmount +
             state.newOrderTotalAmount;
         final serviceCharge = state.serviceChargeFor(subtotal);
         final total = subtotal + serviceCharge;
-        final totalCount = state.activeOrderCount +
+        final totalCount =
+            state.activeOrderCount +
             state.pendingOrdersCount +
             state.newOrdersCount;
 
@@ -122,7 +129,8 @@ class _CartSummaryState extends State<CartSummary> {
           clipBehavior: Clip.antiAlias,
           padding: const EdgeInsets.fromLTRB(20, 10, 20, 20),
           child: Column(
-            mainAxisSize: MainAxisSize.max,
+            // Shrink to the items; the sheet caps the height (see menu_page).
+            mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               // Drag Handle Pill
@@ -146,7 +154,9 @@ class _CartSummaryState extends State<CartSummary> {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Text(
-                        draftItems.isNotEmpty ? 'Review Your Cart' : 'Table Orders',
+                        draftItems.isNotEmpty
+                            ? 'Review Your Cart'
+                            : 'Table Orders',
                         style: const TextStyle(
                           fontSize: 24,
                           fontWeight: FontWeight.bold,
@@ -223,7 +233,10 @@ class _CartSummaryState extends State<CartSummary> {
               if (draftItems.isNotEmpty) ...[
                 const SizedBox(height: 12),
                 Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 12,
+                    vertical: 8,
+                  ),
                   decoration: BoxDecoration(
                     color: const Color(0xFFFFF8E1),
                     borderRadius: BorderRadius.circular(12),
@@ -261,7 +274,7 @@ class _CartSummaryState extends State<CartSummary> {
               const SizedBox(height: 10),
 
               // Scrollable Order Items List
-              Expanded(
+              Flexible(
                 child: cartItems.isEmpty
                     ? _buildEmptyCartView(context)
                     : _buildFilteredList(
@@ -285,7 +298,10 @@ class _CartSummaryState extends State<CartSummary> {
                 },
                 borderRadius: BorderRadius.circular(12),
                 child: Padding(
-                  padding: const EdgeInsets.symmetric(vertical: 4.0, horizontal: 4.0),
+                  padding: const EdgeInsets.symmetric(
+                    vertical: 4.0,
+                    horizontal: 4.0,
+                  ),
                   child: Column(
                     children: [
                       AnimatedSize(
@@ -298,7 +314,8 @@ class _CartSummaryState extends State<CartSummary> {
                                     'Subtotal',
                                     '₱${subtotal.toStringAsFixed(2)}',
                                   ),
-                                  if (state.serviceCharge.effectiveRate > 0) ...[
+                                  if (state.serviceCharge.effectiveRate >
+                                      0) ...[
                                     const SizedBox(height: 6),
                                     _buildSummaryRow(
                                       'Service Charge (${state.serviceCharge.rateLabel})',
@@ -386,7 +403,9 @@ class _CartSummaryState extends State<CartSummary> {
           color: isSelected ? const Color(0xFF1A1A1A) : Colors.white,
           borderRadius: BorderRadius.circular(20),
           border: Border.all(
-            color: isSelected ? const Color(0xFF1A1A1A) : const Color(0xFFDED9D2),
+            color: isSelected
+                ? const Color(0xFF1A1A1A)
+                : const Color(0xFFDED9D2),
             width: 1,
           ),
           boxShadow: isSelected
@@ -395,7 +414,7 @@ class _CartSummaryState extends State<CartSummary> {
                     color: Colors.black.withValues(alpha: 0.1),
                     blurRadius: 4,
                     offset: const Offset(0, 2),
-                  )
+                  ),
                 ]
               : null,
         ),
@@ -413,7 +432,9 @@ class _CartSummaryState extends State<CartSummary> {
 
   Widget _buildEmptyCartView(BuildContext context) {
     return Center(
+      heightFactor: 1,
       child: Column(
+        mainAxisSize: MainAxisSize.min,
         mainAxisAlignment: MainAxisAlignment.center,
         children: [
           Container(
@@ -459,42 +480,54 @@ class _CartSummaryState extends State<CartSummary> {
     required String? Function(String) getDisplayImage,
   }) {
     if (_selectedFilter == CartFilter.toOrder) {
-      if (draftItems.isEmpty) return _buildFilterEmptyState('No unsent items in cart');
+      if (draftItems.isEmpty)
+        return _buildFilterEmptyState('No unsent items in cart');
       return ListView.builder(
+        shrinkWrap: true,
         itemCount: draftItems.length,
         itemBuilder: (context, index) {
           final item = draftItems[index];
           return CartItemTile(
             item: item,
-            displayImage: getDisplayImage(item.baseVariantBarcode ?? item.itemBarcode),
+            displayImage: getDisplayImage(
+              item.baseVariantBarcode ?? item.itemBarcode,
+            ),
           );
         },
       );
     }
 
     if (_selectedFilter == CartFilter.inKitchen) {
-      if (kitchenItems.isEmpty) return _buildFilterEmptyState('No items cooking right now');
+      if (kitchenItems.isEmpty)
+        return _buildFilterEmptyState('No items cooking right now');
       return ListView.builder(
+        shrinkWrap: true,
         itemCount: kitchenItems.length,
         itemBuilder: (context, index) {
           final item = kitchenItems[index];
           return CartItemTile(
             item: item,
-            displayImage: getDisplayImage(item.baseVariantBarcode ?? item.itemBarcode),
+            displayImage: getDisplayImage(
+              item.baseVariantBarcode ?? item.itemBarcode,
+            ),
           );
         },
       );
     }
 
     if (_selectedFilter == CartFilter.served) {
-      if (servedItems.isEmpty) return _buildFilterEmptyState('No items served yet');
+      if (servedItems.isEmpty)
+        return _buildFilterEmptyState('No items served yet');
       return ListView.builder(
+        shrinkWrap: true,
         itemCount: servedItems.length,
         itemBuilder: (context, index) {
           final item = servedItems[index];
           return CartItemTile(
             item: item,
-            displayImage: getDisplayImage(item.baseVariantBarcode ?? item.itemBarcode),
+            displayImage: getDisplayImage(
+              item.baseVariantBarcode ?? item.itemBarcode,
+            ),
           );
         },
       );
@@ -502,11 +535,13 @@ class _CartSummaryState extends State<CartSummary> {
 
     // Default "All" view with section grouping if multiple sections exist
     final hasDraft = draftItems.isNotEmpty;
-    final hasKitchenOrServed = kitchenItems.isNotEmpty || servedItems.isNotEmpty;
+    final hasKitchenOrServed =
+        kitchenItems.isNotEmpty || servedItems.isNotEmpty;
 
     if (hasDraft && hasKitchenOrServed) {
       final combinedSubmitted = [...kitchenItems, ...servedItems];
       return ListView(
+        shrinkWrap: true,
         children: [
           // Section 1: Draft Items
           _buildSectionHeader(
@@ -516,10 +551,14 @@ class _CartSummaryState extends State<CartSummary> {
             badgeTextColor: const Color(0xFFB78103),
           ),
           const SizedBox(height: 6),
-          ...draftItems.map((item) => CartItemTile(
-                item: item,
-                displayImage: getDisplayImage(item.baseVariantBarcode ?? item.itemBarcode),
-              )),
+          ...draftItems.map(
+            (item) => CartItemTile(
+              item: item,
+              displayImage: getDisplayImage(
+                item.baseVariantBarcode ?? item.itemBarcode,
+              ),
+            ),
+          ),
           const SizedBox(height: 16),
 
           // Section 2: Current Table Orders
@@ -530,10 +569,14 @@ class _CartSummaryState extends State<CartSummary> {
             badgeTextColor: const Color(0xFF2E7D32),
           ),
           const SizedBox(height: 6),
-          ...combinedSubmitted.map((item) => CartItemTile(
-                item: item,
-                displayImage: getDisplayImage(item.baseVariantBarcode ?? item.itemBarcode),
-              )),
+          ...combinedSubmitted.map(
+            (item) => CartItemTile(
+              item: item,
+              displayImage: getDisplayImage(
+                item.baseVariantBarcode ?? item.itemBarcode,
+              ),
+            ),
+          ),
         ],
       );
     }
@@ -541,12 +584,15 @@ class _CartSummaryState extends State<CartSummary> {
     // Flat list if only one category exists
     final allItems = [...draftItems, ...kitchenItems, ...servedItems];
     return ListView.builder(
+      shrinkWrap: true,
       itemCount: allItems.length,
       itemBuilder: (context, index) {
         final item = allItems[index];
         return CartItemTile(
           item: item,
-          displayImage: getDisplayImage(item.baseVariantBarcode ?? item.itemBarcode),
+          displayImage: getDisplayImage(
+            item.baseVariantBarcode ?? item.itemBarcode,
+          ),
         );
       },
     );
@@ -589,13 +635,17 @@ class _CartSummaryState extends State<CartSummary> {
   }
 
   Widget _buildFilterEmptyState(String message) {
-    return Center(
-      child: Text(
-        message,
-        style: TextStyle(
-          color: Colors.grey.shade600,
-          fontSize: 14,
-          fontWeight: FontWeight.w500,
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 32),
+      child: Center(
+        heightFactor: 1,
+        child: Text(
+          message,
+          style: TextStyle(
+            color: Colors.grey.shade600,
+            fontSize: 14,
+            fontWeight: FontWeight.w500,
+          ),
         ),
       ),
     );
@@ -621,8 +671,8 @@ class _CartSummaryState extends State<CartSummary> {
           onPressed: state.status == CartStatus.loading
               ? null
               : () => widget.kiosk
-                  ? _kioskCheckout(context)
-                  : _submitOrderDirectly(context),
+                    ? _kioskCheckout(context)
+                    : _submitOrderDirectly(context),
           child: state.status == CartStatus.loading
               ? const SizedBox(
                   height: 20,
@@ -635,7 +685,11 @@ class _CartSummaryState extends State<CartSummary> {
               : Row(
                   mainAxisAlignment: MainAxisAlignment.center,
                   children: [
-                    const Icon(Icons.restaurant_rounded, size: 20, color: Color(0xFFCEB38C)),
+                    const Icon(
+                      Icons.restaurant_rounded,
+                      size: 20,
+                      color: Color(0xFFCEB38C),
+                    ),
                     const SizedBox(width: 8),
                     Text(
                       'Send ${state.newOrdersCount} ${state.newOrdersCount == 1 ? 'Item' : 'Items'} to Kitchen',
