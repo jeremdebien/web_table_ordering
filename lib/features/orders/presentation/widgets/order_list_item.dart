@@ -1,6 +1,7 @@
 import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
+import '../../../../core/widgets/item_network_image.dart';
 import '../../data/models/sales_order_item_model.dart';
 import '../../data/models/line_customization.dart';
 import '../bloc/cart_bloc.dart';
@@ -72,19 +73,19 @@ class OrderListItem extends StatelessWidget {
 
     Widget buildImage() {
       if (displayImage != null && displayImage!.isNotEmpty) {
-        return Image.network(
-          displayImage!,
+        return SizedBox(
           width: 40,
           height: 40,
-          fit: BoxFit.cover,
-          errorBuilder: (context, error, stackTrace) {
-            return Image.asset(
+          child: ItemNetworkImage(
+            url: displayImage!,
+            size: ItemImageSize.thumb,
+            placeholder: Image.asset(
               'assets/images/logo.jpg',
               width: 40,
               height: 40,
               fit: BoxFit.cover,
-            );
-          },
+            ),
+          ),
         );
       }
       return Image.asset(

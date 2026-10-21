@@ -8,6 +8,7 @@ import 'package:web_table_ordering/features/menu/data/models/item_model.dart';
 import 'package:web_table_ordering/features/menu/data/models/option_group_model.dart';
 import 'package:web_table_ordering/features/menu/presentation/bloc/menu_bloc.dart';
 import '../../../../core/di/injection_container.dart';
+import '../../../../core/widgets/item_network_image.dart';
 import 'package:web_table_ordering/features/orders/data/models/sales_order_item_model.dart';
 import 'package:web_table_ordering/features/orders/presentation/bloc/cart_bloc.dart';
 import 'special_instructions_form.dart';
@@ -313,10 +314,10 @@ class _AddItemBottomSheetState extends State<AddItemBottomSheet> {
                                 color: Colors.grey.shade100,
                               ),
                               child: hasImage
-                                  ? Image.network(
-                                      item.displayImage!,
-                                      fit: BoxFit.cover,
-                                      errorBuilder: (ctx, err, stack) => _buildPlaceholder(),
+                                  ? ItemNetworkImage(
+                                      url: item.displayImage!,
+                                      size: ItemImageSize.hero,
+                                      placeholder: _buildPlaceholder(),
                                     )
                                   : _buildPlaceholder(),
                             ),
@@ -1054,10 +1055,13 @@ class _PeekImageOverlay extends StatelessWidget {
               child: Stack(
                 alignment: Alignment.bottomCenter,
                 children: [
-                  Image.network(
-                    imageUrl,
+                  // Same rendition as the sheet hero, so the peek is instant
+                  // from cache.
+                  ItemNetworkImage(
+                    url: imageUrl,
+                    size: ItemImageSize.hero,
                     fit: BoxFit.contain,
-                    errorBuilder: (ctx, error, stackTrace) => const Center(
+                    placeholder: const Center(
                       child: Icon(Icons.broken_image, color: Colors.white, size: 64),
                     ),
                   ),

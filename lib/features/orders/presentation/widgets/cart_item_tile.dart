@@ -1,6 +1,7 @@
 import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
+import '../../../../core/widgets/item_network_image.dart';
 import '../../data/models/sales_order_item_model.dart';
 import '../../data/models/line_customization.dart';
 import '../../../menu/presentation/widgets/add_item_bottom_sheet.dart';
@@ -69,10 +70,10 @@ class CartItemTile extends StatelessWidget {
                 fit: StackFit.expand,
                 children: [
                   displayImage != null && displayImage!.isNotEmpty
-                      ? Image.network(
-                          displayImage!,
-                          fit: BoxFit.cover,
-                          errorBuilder: (context, error, stackTrace) => Container(
+                      ? ItemNetworkImage(
+                          url: displayImage!,
+                          size: ItemImageSize.thumb,
+                          placeholder: Container(
                             color: Colors.grey.shade100,
                             child: const Icon(
                               Icons.restaurant_rounded,

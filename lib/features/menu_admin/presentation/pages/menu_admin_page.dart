@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
 import '../../../../core/router/staff_routes.dart';
+import '../../../../core/widgets/item_network_image.dart';
 import '../../../menu/data/models/category_model.dart';
 import '../../../menu/data/models/department_model.dart';
 import '../../../menu/data/models/item_model.dart';
@@ -670,7 +671,7 @@ class _Thumbnail extends StatelessWidget {
   Widget build(BuildContext context) {
     if (url == null) return _placeholder();
     return Image.network(
-      url!,
+      ItemNetworkImage.resolve(url!, ItemImageSize.thumb),
       fit: BoxFit.cover,
       // Decode at ~2× the 44px display size instead of full res.
       cacheWidth: 96,

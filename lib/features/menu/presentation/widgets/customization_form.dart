@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../../../../core/widgets/item_network_image.dart';
 import '../../data/models/option_group_model.dart';
 import '../../../orders/data/models/line_customization.dart';
 
@@ -438,6 +439,6 @@ class _CustomizationFormState extends State<CustomizationForm> {
       child: const Center(child: Icon(Icons.restaurant_rounded, size: 30, color: Color(0xFFBDB6A8))),
     );
     if (url == null || url.isEmpty) return placeholder;
-    return Image.network(url, fit: BoxFit.cover, errorBuilder: (_, _, _) => placeholder);
+    return ItemNetworkImage(url: url, size: ItemImageSize.thumb, placeholder: placeholder);
   }
 }

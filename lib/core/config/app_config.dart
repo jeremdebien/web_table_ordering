@@ -34,6 +34,7 @@ class AppConfig {
     'POS_CLIENT_ID': String.fromEnvironment('POS_CLIENT_ID'),
     'BRANCH_ID': String.fromEnvironment('BRANCH_ID'),
     'ORDER_TYPE_CODE': String.fromEnvironment('ORDER_TYPE_CODE'),
+    'IMAGE_TRANSFORM': String.fromEnvironment('IMAGE_TRANSFORM'),
   };
 
   static String _env(String key) {
@@ -63,6 +64,24 @@ class AppConfig {
     if (!isLocal) return _env('ONLINE_IMAGE_STORAGE_PATH');
     final base = supabaseUrl.replaceAll(RegExp(r'/+$'), '');
     return '$base/storage/v1/object/public/';
+  }
+
+  /// Whether Storage serves resized renditions (`/render/image/`). Off unless
+  /// `IMAGE_TRANSFORM=true`: the consolidator has no imgproxy, and its failing
+  /// render responses carry no CORS header, so every image was blocked.
+  static bool get imageTransform {
+    final v = _env('IMAGE_TRANSFORM').toLowerCase();
+    return v == 'true' || v == '1';
+  }
+
+  /// [url] as a rendition [width] px wide (WebP when the browser accepts it),
+  /// or [url] unchanged when transforms are off / it is not a public Storage
+  /// object URL.
+  static String sizedImageUrl(String url, int width) {
+    const objectPath = '/storage/v1/object/public/';
+    if (!imageTransform || !url.contains(objectPath)) return url;
+    return '${url.replaceFirst(objectPath, '/storage/v1/render/image/public/')}'
+        '?width=$width&quality=75&resize=contain';
   }
 
   /// pos_clients.client_id stamped on locally-written order rows.

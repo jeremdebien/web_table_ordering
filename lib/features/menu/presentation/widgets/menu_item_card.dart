@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 
+import '../../../../core/widgets/item_network_image.dart';
+
 class MenuItemCard extends StatelessWidget {
   final dynamic item;
   final VoidCallback onTap;
@@ -58,10 +60,10 @@ class MenuItemCard extends StatelessWidget {
                   fit: StackFit.expand,
                   children: [
                     item.displayImage != null
-                        ? Image.network(
-                            item.displayImage!,
-                            fit: BoxFit.cover,
-                            errorBuilder: (ctx, err, stack) => const _Placeholder(),
+                        ? ItemNetworkImage(
+                            url: item.displayImage!,
+                            size: ItemImageSize.card,
+                            placeholder: const _Placeholder(),
                           )
                         : const _Placeholder(),
                     if (showStaffBadge)

@@ -650,15 +650,12 @@ class _MenuPageState extends State<MenuPage> {
                                   ),
                                 ),
                               ),
-                              // Scrolling content: category title + item grid.
+                              // Scrolling content: category title + item grid. The grid is a
+                              // sliver so only on-screen cards (and their images) are built;
+                              // a shrinkWrap grid built every card in the category at once,
+                              // which ran iOS Safari out of memory.
                               SliverToBoxAdapter(
-                                child: Container(
-                                  color: const Color(0xFFFAF7F2),
-                                  child: Column(
-                                    crossAxisAlignment: CrossAxisAlignment.start,
-                                    children: [
-                                        // Category title header with smooth animated text switcher
-                                        Padding(
+                                child: Padding(
                                           padding: const EdgeInsets.symmetric(
                                             horizontal: 20,
                                             vertical: 14,
@@ -701,9 +698,9 @@ class _MenuPageState extends State<MenuPage> {
                                             ),
                                           ),
                                         ),
-                                        // GridView for items
+                              ),
                                         displayItems.isEmpty
-                                            ? Center(
+                                            ? SliverToBoxAdapter(child: Center(
                                                 child: Padding(
                                                   padding: const EdgeInsets.symmetric(
                                                     vertical: 40.0,
@@ -719,7 +716,7 @@ class _MenuPageState extends State<MenuPage> {
                                                   ),
                                                 ),
                                               )
-                                            : LayoutBuilder(
+                                            ) : SliverLayoutBuilder(
                                                 builder: (context, constraints) {
                                                   // Derive the exact cell ratio
                                                   // from the available width so the
@@ -735,28 +732,26 @@ class _MenuPageState extends State<MenuPage> {
                                                   // falling back to 2 on narrow
                                                   // screens so cards stay usable.
                                                   final int columns =
-                                                      widget.kiosk && constraints.maxWidth >= 500 ? 3 : 2;
+                                                      widget.kiosk && constraints.crossAxisExtent >= 500 ? 3 : 2;
                                                   final double itemWidth =
-                                                      (constraints.maxWidth -
+                                                      (constraints.crossAxisExtent -
                                                               hPadding * 2 -
                                                               crossSpacing * (columns - 1)) /
                                                           columns;
                                                   final double ratio = itemWidth /
                                                       (itemWidth + textBlock);
-                                                  return GridView.builder(
-                                                    shrinkWrap: true,
-                                                    physics: const NeverScrollableScrollPhysics(),
-                                                    padding: const EdgeInsets.symmetric(
-                                                      horizontal: hPadding,
-                                                    ),
-                                                    gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+                                                  return SliverPadding(
+                                                    padding: const EdgeInsets.symmetric(horizontal: hPadding),
+ sliver: SliverGrid(
+ gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
                                                       crossAxisCount: columns,
                                                       childAspectRatio: ratio,
                                                       crossAxisSpacing: crossSpacing,
                                                       mainAxisSpacing: 12,
                                                     ),
-                                                    itemCount: displayItems.length,
-                                                    itemBuilder: (context, index) {
+                                                    delegate: SliverChildBuilderDelegate(
+ childCount: displayItems.length,
+ (context, index) {
                                                       final item = displayItems[index];
                                                       return MenuItemCard(
                                                         item: item,
@@ -768,14 +763,12 @@ class _MenuPageState extends State<MenuPage> {
                                                         ),
                                                       );
                                                     },
-                                                  );
-                                                },
-                                              ),
-                                        const SizedBox(height: 20),
-                                    ],
-                                  ),
-                                ),
-                              ),
+ ),
+ ),
+ );
+ },
+ ),
+                              const SliverToBoxAdapter(child: SizedBox(height: 20)),
                             ],
                           );
                         }
