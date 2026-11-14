@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
+import '../../../../core/config/brand_config.dart';
 import '../bloc/auth_bloc.dart';
 
 /// Staff PIN login shown at `/` when there is no session (local mode).
@@ -36,121 +37,138 @@ class _PinLoginPageState extends State<PinLoginPage> {
 
   @override
   Widget build(BuildContext context) {
+    final brand = BrandConfig.current;
     return Scaffold(
       body: Stack(
         children: [
           Container(
-            decoration: const BoxDecoration(
+            decoration: BoxDecoration(
               image: DecorationImage(
-                image: AssetImage('assets/images/nyx.jpg'),
+                image: brand.backgroundImage,
                 fit: BoxFit.cover,
               ),
             ),
           ),
-          Container(color: Colors.black.withValues(alpha: 0.55)),
+          if (!brand.pinUseCardContainer)
+            Container(color: Colors.black.withValues(alpha: 0.55)),
           SafeArea(
             child: Center(
               child: SingleChildScrollView(
                 padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 32),
-                child: ConstrainedBox(
-                  constraints: const BoxConstraints(maxWidth: 380),
-                  child: BlocConsumer<AuthBloc, AuthState>(
-                    listenWhen: (prev, curr) => curr is AuthFailure,
-                    listener: (context, state) {
-                      // Clear the field after a failed attempt.
-                      setState(() => _pin = '');
-                    },
-                    builder: (context, state) {
-                      final isLoading = state is AuthAuthenticating;
-                      final error = state is AuthFailure ? state.message : null;
-                      return Column(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          ClipOval(
-                            child: Image.asset(
-                              'assets/images/nyx_logo.jpg',
-                              width: 96,
-                              height: 96,
-                              fit: BoxFit.contain,
-                            ),
-                          ),
-                          const SizedBox(height: 20),
-                          const Text(
-                            'Staff Login',
-                            style: TextStyle(
-                              color: Colors.white,
-                              fontSize: 22,
-                              fontWeight: FontWeight.bold,
-                            ),
-                          ),
-                          const SizedBox(height: 6),
-                          Text(
-                            'Enter your PIN to continue',
-                            style: TextStyle(
-                              color: Colors.white.withValues(alpha: 0.7),
-                              fontSize: 14,
-                            ),
-                          ),
-                          const SizedBox(height: 28),
-                          _PinDots(length: _pin.length, hasError: error != null),
-                          const SizedBox(height: 12),
-                          SizedBox(
-                            height: 20,
-                            child: error != null
-                                ? Text(
-                                    error,
-                                    style: const TextStyle(
-                                      color: Colors.redAccent,
-                                      fontSize: 13,
-                                      fontWeight: FontWeight.w600,
-                                    ),
-                                  )
-                                : null,
-                          ),
-                          const SizedBox(height: 16),
-                          _Keypad(
-                            enabled: !isLoading,
-                            onDigit: _append,
-                            onBackspace: _backspace,
-                          ),
-                          const SizedBox(height: 24),
-                          SizedBox(
-                            width: double.infinity,
-                            height: 54,
-                            child: ElevatedButton(
-                              style: ElevatedButton.styleFrom(
-                                backgroundColor: const Color.fromARGB(255, 235, 209, 16),
-                                foregroundColor: Colors.black,
-                                disabledBackgroundColor:
-                                    const Color(0xfff25125).withValues(alpha: 0.4),
-                                shape: RoundedRectangleBorder(
-                                  borderRadius: BorderRadius.circular(14),
+                child: Container(
+                  padding: brand.pinUseCardContainer ? const EdgeInsets.all(20) : EdgeInsets.zero,
+                  decoration: brand.pinUseCardContainer
+                      ? BoxDecoration(
+                          color: Colors.black.withValues(alpha: 0.7),
+                          borderRadius: BorderRadius.circular(16),
+                        )
+                      : null,
+                  child: ConstrainedBox(
+                    constraints: const BoxConstraints(maxWidth: 380),
+                    child: BlocConsumer<AuthBloc, AuthState>(
+                      listenWhen: (prev, curr) => curr is AuthFailure,
+                      listener: (context, state) {
+                        // Clear the field after a failed attempt.
+                        setState(() => _pin = '');
+                      },
+                      builder: (context, state) {
+                        final isLoading = state is AuthAuthenticating;
+                        final error = state is AuthFailure ? state.message : null;
+                        return Column(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            if (brand.pinShowLogoAndTitle) ...[
+                              ClipOval(
+                                child: Image.asset(
+                                  brand.logoAsset,
+                                  width: 96,
+                                  height: 96,
+                                  fit: BoxFit.contain,
                                 ),
                               ),
-                              onPressed: (isLoading || _pin.isEmpty) ? null : _submit,
-                              child: isLoading
-                                  ? const SizedBox(
-                                      width: 22,
-                                      height: 22,
-                                      child: CircularProgressIndicator(
-                                        strokeWidth: 2,
-                                        valueColor:
-                                            AlwaysStoppedAnimation<Color>(Colors.black),
+                              const SizedBox(height: 20),
+                              const Text(
+                                'Staff Login',
+                                style: TextStyle(
+                                  color: Colors.white,
+                                  fontSize: 22,
+                                  fontWeight: FontWeight.bold,
+                                ),
+                              ),
+                              const SizedBox(height: 6),
+                            ],
+                            Text(
+                              'Enter your PIN to continue',
+                              style: TextStyle(
+                                color: brand.pinShowLogoAndTitle
+                                    ? Colors.white.withValues(alpha: 0.7)
+                                    : Colors.white,
+                                fontSize: 14,
+                              ),
+                            ),
+                            const SizedBox(height: 28),
+                            _PinDots(length: _pin.length, hasError: error != null),
+                            const SizedBox(height: 12),
+                            SizedBox(
+                              height: 20,
+                              child: error != null
+                                  ? Text(
+                                      error,
+                                      style: const TextStyle(
+                                        color: Colors.redAccent,
+                                        fontSize: 13,
+                                        fontWeight: FontWeight.w600,
                                       ),
                                     )
-                                  : const Text(
-                                      'SIGN IN',
-                                      style: TextStyle(
-                                        fontSize: 16,
-                                        fontWeight: FontWeight.bold,
-                                        letterSpacing: 1.2,
-                                      ),
-                                    ),
+                                  : null,
                             ),
-                          ),
-                        ],
-                      );
-                    },
+                            const SizedBox(height: 16),
+                            _Keypad(
+                              enabled: !isLoading,
+                              bordered: brand.pinBorderedKeypad,
+                              onDigit: _append,
+                              onBackspace: _backspace,
+                            ),
+                            const SizedBox(height: 24),
+                            SizedBox(
+                              width: double.infinity,
+                              height: 54,
+                              child: ElevatedButton(
+                                style: ElevatedButton.styleFrom(
+                                  backgroundColor: brand.pinSignInButtonColor,
+                                  foregroundColor: brand.pinSignInTextColor,
+                                  disabledBackgroundColor:
+                                      brand.pinDisabledButtonColor.withValues(alpha: 0.4),
+                                  shape: RoundedRectangleBorder(
+                                    borderRadius: BorderRadius.circular(14),
+                                  ),
+                                ),
+                                onPressed: (isLoading || _pin.isEmpty) ? null : _submit,
+                                child: isLoading
+                                    ? const SizedBox(
+                                        width: 22,
+                                        height: 22,
+                                        child: CircularProgressIndicator(
+                                          strokeWidth: 2,
+                                          valueColor:
+                                              AlwaysStoppedAnimation<Color>(Colors.black),
+                                        ),
+                                      )
+                                    : Text(
+                                        'SIGN IN',
+                                        style: TextStyle(
+                                          color: brand.pinSignInTextColor,
+                                          fontSize: 16,
+                                          fontWeight: FontWeight.bold,
+                                          letterSpacing: 1.2,
+                                        ),
+                                      ),
+                              ),
+                            ),
+                          ],
+                        );
+                      },
+                    ),
                   ),
                 ),
               ),
@@ -194,11 +212,13 @@ class _PinDots extends StatelessWidget {
 
 class _Keypad extends StatelessWidget {
   final bool enabled;
+  final bool bordered;
   final ValueChanged<String> onDigit;
   final VoidCallback onBackspace;
 
   const _Keypad({
     required this.enabled,
+    this.bordered = false,
     required this.onDigit,
     required this.onBackspace,
   });
@@ -208,6 +228,7 @@ class _Keypad extends StatelessWidget {
     Widget key(String label, {VoidCallback? onTap, Widget? child}) {
       return _KeypadButton(
         enabled: enabled && onTap != null,
+        bordered: bordered,
         onTap: onTap,
         child: child ??
             Text(
@@ -247,24 +268,29 @@ class _Keypad extends StatelessWidget {
 
 class _KeypadButton extends StatelessWidget {
   final bool enabled;
+  final bool bordered;
   final VoidCallback? onTap;
   final Widget child;
 
   const _KeypadButton({
     required this.enabled,
+    this.bordered = false,
     required this.onTap,
     required this.child,
   });
 
   @override
   Widget build(BuildContext context) {
+    final shape = bordered
+        ? const CircleBorder(side: BorderSide(color: Colors.white))
+        : const CircleBorder();
     return Padding(
       padding: const EdgeInsets.all(8),
       child: Material(
-        color: Colors.white.withValues(alpha: 0.10),
-        shape: const CircleBorder(),
+        color: bordered ? Colors.black : Colors.white.withValues(alpha: 0.10),
+        shape: shape,
         child: InkWell(
-          customBorder: const CircleBorder(),
+          customBorder: shape,
           onTap: enabled ? onTap : null,
           child: SizedBox(width: 64, height: 64, child: Center(child: child)),
         ),

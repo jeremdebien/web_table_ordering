@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
+import '../../../../core/config/brand_config.dart';
 import '../../../../core/utils/splash_dismisser.dart';
 import '../bloc/table_bloc.dart';
 
@@ -58,8 +59,9 @@ class _QrResolverPageState extends State<QrResolverPage> {
 
   @override
   Widget build(BuildContext context) {
+    final brand = BrandConfig.current;
     return SplashDismisser(
-      precache: const AssetImage('assets/images/nyx.jpg'),
+      precache: brand.backgroundImage,
       child: BlocListener<TableBloc, TableState>(
         listener: (context, state) {
           if (state is TableLoaded) {
@@ -77,9 +79,9 @@ class _QrResolverPageState extends State<QrResolverPage> {
           body: Stack(
             children: [
               Container(
-                decoration: const BoxDecoration(
+                decoration: BoxDecoration(
                   image: DecorationImage(
-                    image: AssetImage('assets/images/nyx.jpg'),
+                    image: brand.backgroundImage,
                     fit: BoxFit.cover,
                   ),
                 ),

@@ -6,6 +6,7 @@ import 'package:web_table_ordering/features/kiosk/presentation/widgets/kiosk_che
 import 'package:web_table_ordering/features/menu/presentation/bloc/menu_bloc.dart';
 import 'package:web_table_ordering/features/orders/presentation/bloc/cart_bloc.dart';
 import 'package:web_table_ordering/features/table/presentation/bloc/table_bloc.dart';
+import '../../../../core/config/brand_config.dart';
 import '../../../../core/di/injection_container.dart';
 import '../../../../core/router/staff_routes.dart';
 import '../../../../core/utils/splash_dismisser.dart';
@@ -54,7 +55,7 @@ class _MenuPageState extends State<MenuPage> {
   // Per-item cache of POS customization option groups (page lifetime).
   final Map<String, List<OptionGroup>> _customizationCache = {};
 
-  static const AssetImage _heroImage = AssetImage("assets/images/menubg_v3.jpeg");
+  AssetImage get _heroImage => BrandConfig.current.menuHeroImage;
   // Hero height / width, read from the decoded asset so the header follows
   // whatever image is used. Null until the image has been decoded.
   double? _heroAspect;
@@ -449,7 +450,7 @@ class _MenuPageState extends State<MenuPage> {
                                         onLongPress: widget.kiosk
                                             ? () => context.push('/staff')
                                             : null,
-                                        child: const Image(
+                                        child: Image(
                                           image: _heroImage,
                                           width: double.infinity,
                                           height: double.infinity,

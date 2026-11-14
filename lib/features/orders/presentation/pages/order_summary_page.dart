@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
+import '../../../../core/config/brand_config.dart';
 import '../../../../core/utils/splash_dismisser.dart';
 import '../../../auth/presentation/bloc/auth_bloc.dart';
 import '../../../table/presentation/bloc/table_bloc.dart';
@@ -55,7 +56,7 @@ class _OrderSummaryPageState extends State<OrderSummaryPage> {
                   Container(
                     height: 200,
                     child: Image.asset(
-                      'assets/images/nyx_logo.jpg',
+                      BrandConfig.current.logoAsset,
                       fit: BoxFit.contain,
                     ),
                   ),

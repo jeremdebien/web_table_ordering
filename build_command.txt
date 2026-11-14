@@ -1,39 +1,88 @@
 # ============================================================
-# Web table ordering (IIS)  --  CHANGE THE CLIENT NAME EACH BUILD
+# Web Table Ordering (IIS) & Android -- Unified Single Branch
 # ============================================================
-# CLIENT = vikings      <-- change to this store (same as branch client/<name>)
+# All 3 store designs live on this branch and are selected via -Client / BRAND:
+#   - nyx          (reads .env.nyx)
+#   - ramen-ibuki  (reads .env.ramen-ibuki)
+#   - ikoka        (reads .env.ikoka)
 #
-# Before building, on the client/<name> branch:
-#   - .env is this store's (APP_MODE, LOCAL_SUPABASE_URL, LOCAL_SUPABASE_ANON_KEY, POS_CLIENT_ID)
-#   - assets/images/<name>.jpg, <name>_logo.jpg, <name>_menubg.jpg (or shared/kept styling)
-#   - web/index.html splash logo, splash colours, <title>, <meta name="viewport">
-#   - web/manifest.json name, favicon, icons
-#   - web/web.config present (MIME types, SPA rewrite excluding static assets, compression)
-#   (full checklist at the top of scripts/build-web-offline.ps1)
+# Before building a store, verify its .env.<store> file has the store's
+# LOCAL_SUPABASE_URL, LOCAL_SUPABASE_ANON_KEY, and POS_CLIENT_ID.
+# ============================================================
 
-# RECOMMENDED: preflight checks, clean build, UTF-8 safe cache-bust stamp,
-# and verifies local CanvasKit (root + chromium + webparagraph variants) + web.config
-powershell -ExecutionPolicy Bypass -File scripts/build-web-offline.ps1 -Client vikings
+# ── 1. RECOMMENDED: Web Offline Build for IIS (per store) ───
+# Why use this over the manual build:
+#   1. Preflight validation: checks that .env.<store> and all required store
+#      image assets exist BEFORE running a full clean build.
+#   2. Syncs .env.<store> -> .env so the bundled fallback asset matches too.
+#   3. Runs `flutter clean` first so incremental builds never drop the
+#      `useLocalCanvasKit` flag (which would silently revert to Google's CDN).
+#   4. Stamps `build/web/index.html` and `build/web/manifest.json` with the
+#      store's splash logo (`nyx_logo.jpg` / `ramen_ibuki_logo.jpg` / `ikoka_logo.png`)
+#      and `<title>` without dirtying `web/index.html` in Git.
+#   5. Cache-busts `flutter_bootstrap.js?v=<build_id>` and `main.dart.js?v=<build_id>`
+#      so guest phones that visited another store on the same LAN IP (e.g. 192.168.0.20)
+#      never load a stale cached script from the previous store.
+#   6. Verifies all local CanvasKit WASM bundles (`canvaskit/`, `chromium/`,
+#      `webparagraph/`) and `web.config` are present in `build/web/` before succeeding.
 
-# Auto-detect client name from current git branch (e.g. client/vikings-dev -> vikings-dev)
-powershell -ExecutionPolicy Bypass -File scripts/build-web-offline.ps1
+# Nyx
+powershell -File scripts/build-web-offline.ps1 -Client nyx
 
-# Manual build (requires manual cache-bust replacement of __BUILD_ID__ in build/web/index.html)
-flutter build web --release --no-web-resources-cdn --dart-define-from-file=.env --pwa-strategy=none --dart-define=CLIENT_ID=vikings
+# Ramen Ibuki
+powershell -File scripts/build-web-offline.ps1 -Client ramen-ibuki
 
-# IIS deployment checklist (deploy the ENTIRE build/web/ folder):
-#   1. Copy all of build/web/* to the IIS site root (including web.config,
-#      canvaskit/, canvaskit/chromium/, canvaskit/webparagraph/, assets/, icons/).
-#   2. Ensure IIS "URL Rewrite" module and Static/Dynamic Compression are enabled.
-#   3. On Samsung phones (S26 / Z Fold / Z Flip) using local LAN mode, ensure
-#      store Wi-Fi is connected and Mobile Data / Samsung Secure Wi-Fi VPN is off.
+# Ikoka
+powershell -File scripts/build-web-offline.ps1 -Client ikoka
 
-# Android kiosk (self-order)
-flutter run -d windows -t lib/main_kiosk.dart --dart-define-from-file=.env
-flutter run -t lib/main_kiosk.dart --dart-define-from-file=.env
-flutter build apk --release -t lib/main_kiosk.dart --dart-define-from-file=.env
+# ── 2. Manual Web Build (raw Flutter CLI -- NOT recommended for IIS deploy) ──
+# Difference vs. Recommended script above:
+#   - Compiles the Dart code with the right store design (`BRAND`) and `.env.<store>`,
+#     BUT skips the post-build steps on `build/web/index.html` and `flutter_bootstrap.js`:
+#       * Leaves the literal `__BUILD_ID__` placeholder in `index.html` (no unique
+#         cache-bust stamp, so phones may show another store's cached JS/UI).
+#       * Does NOT swap the HTML `#splash` logo or `<title>` in `build/web/index.html`
+#         (the initial loading screen will always show the default `nyx_logo.jpg`
+#         even when building `ramen-ibuki` or `ikoka`).
+#       * Does NOT run preflight asset checks or post-build CanvasKit/`web.config`
+#         verification.
+flutter build web --release --no-web-resources-cdn --dart-define-from-file=.env.nyx --pwa-strategy=none --dart-define=CLIENT_ID=nyx --dart-define=BRAND=nyx
+flutter build web --release --no-web-resources-cdn --dart-define-from-file=.env.ramen-ibuki --pwa-strategy=none --dart-define=CLIENT_ID=ramen-ibuki --dart-define=BRAND=ramen-ibuki
+flutter build web --release --no-web-resources-cdn --dart-define-from-file=.env.ikoka --pwa-strategy=none --dart-define=CLIENT_ID=ikoka --dart-define=BRAND=ikoka
 
-# Android waiter app (staff ordering)
-flutter run -d windows -t lib/main_waiter.dart --dart-define-from-file=.env
-flutter run -t lib/main_waiter.dart --dart-define-from-file=.env
-flutter build apk --release -t lib/main_waiter.dart --dart-define-from-file=.env
+# ── 3. Local Web / Desktop Run (explicit store design) ──────
+flutter run -d chrome --dart-define-from-file=.env.nyx --dart-define=BRAND=nyx
+flutter run -d chrome --dart-define-from-file=.env.ramen-ibuki --dart-define=BRAND=ramen-ibuki
+flutter run -d chrome --dart-define-from-file=.env.ikoka --dart-define=BRAND=ikoka
+
+# ── 4. Android Kiosk (self-order) ───────────────────────────
+# Run on Windows desktop
+flutter run -d windows -t lib/main_kiosk.dart --dart-define-from-file=.env.nyx --dart-define=BRAND=nyx
+flutter run -d windows -t lib/main_kiosk.dart --dart-define-from-file=.env.ramen-ibuki --dart-define=BRAND=ramen-ibuki
+flutter run -d windows -t lib/main_kiosk.dart --dart-define-from-file=.env.ikoka --dart-define=BRAND=ikoka
+
+# Run on connected Android device
+flutter run -t lib/main_kiosk.dart --dart-define-from-file=.env.nyx --dart-define=BRAND=nyx
+flutter run -t lib/main_kiosk.dart --dart-define-from-file=.env.ramen-ibuki --dart-define=BRAND=ramen-ibuki
+flutter run -t lib/main_kiosk.dart --dart-define-from-file=.env.ikoka --dart-define=BRAND=ikoka
+
+# Build release APK
+flutter build apk --release -t lib/main_kiosk.dart --dart-define-from-file=.env.nyx --dart-define=BRAND=nyx
+flutter build apk --release -t lib/main_kiosk.dart --dart-define-from-file=.env.ramen-ibuki --dart-define=BRAND=ramen-ibuki
+flutter build apk --release -t lib/main_kiosk.dart --dart-define-from-file=.env.ikoka --dart-define=BRAND=ikoka
+
+# ── 5. Android Waiter App (staff ordering) ──────────────────
+# Run on Windows desktop
+flutter run -d windows -t lib/main_waiter.dart --dart-define-from-file=.env.nyx --dart-define=BRAND=nyx
+flutter run -d windows -t lib/main_waiter.dart --dart-define-from-file=.env.ramen-ibuki --dart-define=BRAND=ramen-ibuki
+flutter run -d windows -t lib/main_waiter.dart --dart-define-from-file=.env.ikoka --dart-define=BRAND=ikoka
+
+# Run on connected Android device
+flutter run -t lib/main_waiter.dart --dart-define-from-file=.env.nyx --dart-define=BRAND=nyx
+flutter run -t lib/main_waiter.dart --dart-define-from-file=.env.ramen-ibuki --dart-define=BRAND=ramen-ibuki
+flutter run -t lib/main_waiter.dart --dart-define-from-file=.env.ikoka --dart-define=BRAND=ikoka
+
+# Build release APK
+flutter build apk --release -t lib/main_waiter.dart --dart-define-from-file=.env.nyx --dart-define=BRAND=nyx
+flutter build apk --release -t lib/main_waiter.dart --dart-define-from-file=.env.ramen-ibuki --dart-define=BRAND=ramen-ibuki
+flutter build apk --release -t lib/main_waiter.dart --dart-define-from-file=.env.ikoka --dart-define=BRAND=ikoka

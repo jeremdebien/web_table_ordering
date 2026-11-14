@@ -35,6 +35,8 @@ class AppConfig {
     'BRANCH_ID': String.fromEnvironment('BRANCH_ID'),
     'ORDER_TYPE_CODE': String.fromEnvironment('ORDER_TYPE_CODE'),
     'IMAGE_TRANSFORM': String.fromEnvironment('IMAGE_TRANSFORM'),
+    'CLIENT_ID': String.fromEnvironment('CLIENT_ID'),
+    'BRAND': String.fromEnvironment('BRAND'),
   };
 
   static String _env(String key) {
@@ -91,4 +93,14 @@ class AppConfig {
 
   /// Branch filter — online mode only; the local DB is single-branch.
   static int get branchId => int.tryParse(_env('BRANCH_ID')) ?? 0;
+
+  /// Active store/brand key (`nyx`, `ramen-ibuki`, `ikoka`).
+  /// Checks `BRAND` first, then `CLIENT_ID`, falling back to `nyx`.
+  static String get clientId {
+    final brand = _env('BRAND');
+    if (brand.isNotEmpty) return brand;
+    final client = _env('CLIENT_ID');
+    if (client.isNotEmpty) return client;
+    return 'nyx';
+  }
 }

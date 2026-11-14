@@ -4,6 +4,7 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
 import '../bloc/table_bloc.dart';
 import '../../../orders/presentation/bloc/cart_bloc.dart';
+import '../../../../core/config/brand_config.dart';
 import '../../../../core/utils/splash_dismisser.dart';
 
 class TablePage extends StatelessWidget {
@@ -11,9 +12,10 @@ class TablePage extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final brand = BrandConfig.current;
     final routeUuid = GoRouterState.of(context).pathParameters['uuid'] ?? '';
     return SplashDismisser(
-      precache: const AssetImage('assets/images/nyx.jpg'),
+      precache: brand.backgroundImage,
       child: AnnotatedRegion<SystemUiOverlayStyle>(
         value: SystemUiOverlayStyle.light.copyWith(
           statusBarColor: Colors.transparent,
@@ -29,9 +31,9 @@ class TablePage extends StatelessWidget {
             body: Stack(
               children: [
                 Container(
-                  decoration: const BoxDecoration(
+                  decoration: BoxDecoration(
                     image: DecorationImage(
-                      image: AssetImage("assets/images/nyx.jpg"),
+                      image: brand.backgroundImage,
                       fit: BoxFit.cover,
                     ),
                   ),
@@ -51,7 +53,7 @@ class TablePage extends StatelessWidget {
                               children: [
                             ClipOval(
                               child: Image.asset(
-                                'assets/images/nyx_logo.jpg',
+                                brand.logoAsset,
                                 fit: BoxFit.contain,
                                 width: 150,
                                 height: 150,
@@ -71,7 +73,7 @@ class TablePage extends StatelessWidget {
                                     children: [
                                       // Stroke Layer
                                       Text(
-                                        "Welcome to Nyx",
+                                        brand.welcomeTitle,
                                         style: TextStyle(
                                           fontSize: 14,
                                           fontWeight: FontWeight.bold,
@@ -84,8 +86,8 @@ class TablePage extends StatelessWidget {
                                       ),
                                       // Solid Text Layer
                                       Text(
-                                        "Welcome to Nyx",
-                                        style: TextStyle(
+                                        brand.welcomeTitle,
+                                        style: const TextStyle(
                                           fontSize: 14,
                                           fontWeight: FontWeight.bold,
                                           color: Colors.white,
@@ -97,7 +99,7 @@ class TablePage extends StatelessWidget {
                                     children: [
                                       // Stroke Layer
                                       Text(
-                                        "A place where gastronomy meets grandeur.",
+                                        brand.tagline,
                                         textAlign: TextAlign.center,
                                         style: TextStyle(
                                           fontSize: 18,
@@ -110,9 +112,9 @@ class TablePage extends StatelessWidget {
                                       ),
                                       // Solid Text Layer
                                       Text(
-                                        "A place where gastronomy meets grandeur.",
+                                        brand.tagline,
                                         textAlign: TextAlign.center,
-                                        style: TextStyle(
+                                        style: const TextStyle(
                                           fontSize: 18,
                                           fontWeight: FontWeight.w100,
                                           color: Colors.white,

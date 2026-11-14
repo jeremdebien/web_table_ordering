@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../../../../core/config/brand_config.dart';
 import '../../../../core/utils/splash_dismisser.dart';
 
 /// Shown when a dynamic table QR is expired/revoked/unknown, or when a static
@@ -18,14 +19,16 @@ class QrExpiredPage extends StatelessWidget {
       _ => ('QR code expired', 'This QR code has expired. Please ask our staff for a new one.'),
     };
 
+    final brand = BrandConfig.current;
     return SplashDismisser(
+      precache: brand.backgroundImage,
       child: Scaffold(
         body: Stack(
           children: [
             Container(
-              decoration: const BoxDecoration(
+              decoration: BoxDecoration(
                 image: DecorationImage(
-                  image: AssetImage('assets/images/nyx.jpg'),
+                  image: brand.backgroundImage,
                   fit: BoxFit.cover,
                 ),
               ),

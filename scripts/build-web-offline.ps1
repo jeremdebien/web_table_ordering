@@ -1,109 +1,145 @@
-# Builds the web app for OFFLINE hosting (e.g. IIS) with CanvasKit + fonts served
-# locally, never from a CDN. Output: build/web/  -- deploy this WHOLE folder.
+# Builds the web app for OFFLINE hosting (e.g. IIS) from a SINGLE unified branch
+# supporting all store designs: nyx, ramen-ibuki, and ikoka.
 #
-# Does a clean build on purpose: incremental builds have been observed to drop the
-# useLocalCanvasKit flag from flutter_bootstrap.js, which silently re-enables the
-# gstatic CDN. We verify the flag is present before declaring success.
+# Output: build/web/  -- deploy this WHOLE folder.
 #
-# ============================================================================
-#  PER-CLIENT CHECKLIST  (do this on the client/<name> branch BEFORE building)
-#  The preflight below checks the items marked [auto] and stops if one fails.
-# ============================================================================
-#  [ ] 1. Branch is client/<name>  (e.g. client/ramen-ibuki). <name> becomes the
-#         CLIENT_ID, which clears the previous store's login on the phone.
-#         Or pass it explicitly:  -Client ramen-ibuki
-#  [auto] 2. .env points at THIS store's Supabase / store settings.
-#  [auto] 3. Images in assets/images/ are named <name_with_underscores>_*.jpg|png:
-#         <name>.jpg          background  (welcome, table, pin login, qr pages)
-#         <name>_logo.jpg     logo        (welcome, table, pin login, order summary)
-#         <name>_menubg.jpg   menu hero   (menu_page.dart _heroImage)
-#         Every assets/images/ path used in lib/ and web/index.html must exist
-#         and contain the client name (no leftover images from another store).
-#         Shared generic images are allow-listed in $sharedImages below.
-#  [auto] 4. web/index.html splash <img src="assets/assets/images/<name>_logo.jpg">
-#  [ ] 5. web/index.html splash colours (#121212 background, #C5A880 accent)
-#  [auto] 6. web/index.html <title> and apple-mobile-web-app-title = store name
-#         (not "web_table_ordering").
-#  [ ] 7. web/manifest.json name / short_name / theme_color; web/favicon.png and
-#         web/icons/*  (only shown if a guest does "Add to Home Screen").
-#  [ ] 8. Theme colours in the Dart pages, if this client uses a different palette.
-# ============================================================================
+# Usage:
+#   powershell -ExecutionPolicy Bypass -File scripts/build-web-offline.ps1 -Client nyx
+#   powershell -ExecutionPolicy Bypass -File scripts/build-web-offline.ps1 -Client ramen-ibuki
+#   powershell -ExecutionPolicy Bypass -File scripts/build-web-offline.ps1 -Client ikoka
+#
+# How per-store config & branding work:
+#   1. Resolves the store design (nyx | ramen-ibuki | ikoka) from -Client.
+#   2. Picks up .env.<client> (.env.nyx, .env.ramen-ibuki, .env.ikoka) if present
+#      (falling back to .env), syncs it to .env, and compiles it into main.dart.js.
+#   3. Injects --dart-define=CLIENT_ID=<brand> and --dart-define=BRAND=<brand> so
+#      BrandConfig.current selects the right background, logo, menu hero, texts,
+#      and PIN login styling at compile time.
+#   4. Stamps build/web/index.html (splash logo, <title>, cache-bust ?v=...) and
+#      build/web/manifest.json without dirtying web/index.html in Git.
 
 param(
-    # Client/store name. Defaults to the <name> in a "client/<name>" git branch.
-    [string]$Client
+    # Store design to build: nyx | ramen-ibuki | ikoka (vikings aliases to nyx).
+    [string]$Client = "nyx",
+
+    # Optional explicit env file path (defaults to .env.<client>, then .env).
+    [string]$EnvFile = ""
 )
 
 $ErrorActionPreference = "Stop"
 Set-Location (Join-Path $PSScriptRoot "..")
 
-if (-not $Client) {
-    $branch = (git rev-parse --abbrev-ref HEAD).Trim()
-    if ($branch -match '^client/(.+)$') { $Client = $Matches[1] } else { $Client = $branch }
+# --- 1. Resolve Brand Metadata ---
+$normalized = $Client.Trim().ToLower() -replace '_', '-'
+if ($normalized -match 'ramen|ibuki') {
+    $BrandKey = "ramen-ibuki"
+    $Brand = @{
+        DisplayName    = "Ramen Ibuki"
+        SplashLogo     = "assets/assets/images/ramen_ibuki_logo.jpg"
+        RequiredAssets = @(
+            "assets/images/ramen_ibuki.jpg",
+            "assets/images/ramen_ibuki_logo.jpg",
+            "assets/images/ramen_ibuki_menubg.jpg",
+            "assets/images/404.jpg"
+        )
+    }
+} elseif ($normalized -match 'ikoka') {
+    $BrandKey = "ikoka"
+    $Brand = @{
+        DisplayName    = "IKOKA"
+        SplashLogo     = "assets/assets/images/ikoka_logo.png"
+        RequiredAssets = @(
+            "assets/images/welcome_ikoka.png",
+            "assets/images/ikoka_logo.png",
+            "assets/images/ikoka_header.png",
+            "assets/images/404.jpg"
+        )
+    }
+} else {
+    $BrandKey = "nyx"
+    $Brand = @{
+        DisplayName    = "Nyx"
+        SplashLogo     = "assets/assets/images/nyx_logo.jpg"
+        RequiredAssets = @(
+            "assets/images/nyx.jpg",
+            "assets/images/nyx_logo.jpg",
+            "assets/images/menubg_v3.jpeg",
+            "assets/images/404.jpg"
+        )
+    }
 }
-$Client = $Client -replace '[^A-Za-z0-9_-]', '-'
-$BuildId = "$Client-$(Get-Date -Format yyyyMMddHHmmss)"
-Write-Host "Client: $Client  BuildId: $BuildId" -ForegroundColor Cyan
 
-# --- preflight: catch another store's branding before a 5-minute build ---
+$BuildId = "$BrandKey-$(Get-Date -Format yyyyMMddHHmmss)"
+
+# --- 2. Resolve Per-Store .env File ---
 $problems = @()
-$warnings = @()
-$assetKey = $Client -replace '-', '_'
-# Generic images every client shares -- not client branding.
-$sharedImages = @('assets/images/404.jpg', 'assets/images/logo.jpg')
-
-if (-not (Test-Path ".env")) { $problems += ".env is missing (checklist #2)." }
-
-$refs = Get-ChildItem -Path lib, web/index.html -Recurse -Include *.dart, *.html |
-    Select-String -Pattern 'assets/images/[A-Za-z0-9_.-]+' -AllMatches |
-    ForEach-Object { $_.Matches.Value } | Sort-Object -Unique
-foreach ($r in $refs) {
-    if (-not (Test-Path $r)) { $problems += "Missing image: $r (checklist #3)" }
-    elseif ($sharedImages -notcontains $r -and $r -notmatch [regex]::Escape($assetKey)) { $warnings += "Image does not look like '$assetKey': $r (checklist #3)" }
+if ($EnvFile -ne "") {
+    $ResolvedEnvFile = $EnvFile
+    if (-not (Test-Path $ResolvedEnvFile)) {
+        $problems += "Specified -EnvFile '$ResolvedEnvFile' does not exist."
+    }
+} elseif (Test-Path ".env.$BrandKey") {
+    $ResolvedEnvFile = ".env.$BrandKey"
+} elseif (Test-Path ".env") {
+    $ResolvedEnvFile = ".env"
+    Write-Warning "'.env.$BrandKey' not found; falling back to '.env'."
+} else {
+    $ResolvedEnvFile = ".env.$BrandKey"
+    $problems += "Missing env file: create '.env.$BrandKey' (or '.env')."
 }
 
-$index = Get-Content web/index.html -Raw -Encoding utf8
-if ($index -notmatch 'splash-logo"\s+src="assets/(assets/images/[^"]+)"') {
-    $problems += "web/index.html splash logo src attribute is missing or invalid (checklist #4)."
-} elseif (-not (Test-Path $Matches[1])) {
-    $problems += "web/index.html splash logo file does not exist: $($Matches[1]) (checklist #4)."
-} elseif ($index -notmatch "splash-logo`" src=`"assets/assets/images/$([regex]::Escape($assetKey))") {
-    $warnings += "web/index.html splash logo is not a $assetKey image (checklist #4)."
-}
-if ($index -match '<title>web_table_ordering</title>|apple-mobile-web-app-title" content="web_table_ordering"') {
-    $warnings += "web/index.html title is still 'web_table_ordering' (checklist #6)."
-}
-if ((Get-Content web/manifest.json -Raw -Encoding utf8) -match '"name": "web_table_ordering"') {
-    $warnings += "web/manifest.json name is still the default (checklist #7)."
+Write-Host "Store Brand : $($Brand.DisplayName) ($BrandKey)" -ForegroundColor Cyan
+Write-Host "Env File    : $ResolvedEnvFile" -ForegroundColor Cyan
+Write-Host "Build ID    : $BuildId" -ForegroundColor Cyan
+
+# --- 3. Preflight Asset Checks ---
+foreach ($asset in $Brand.RequiredAssets) {
+    if (-not (Test-Path $asset)) {
+        $problems += "Missing required asset for $($Brand.DisplayName): $asset"
+    }
 }
 
-foreach ($w in $warnings) { Write-Warning $w }
 if ($problems.Count) {
     $problems | ForEach-Object { Write-Host "  X $_" -ForegroundColor Red }
-    Write-Error "Preflight failed -- fix the items above (see checklist at top of this script)."
+    Write-Error "Preflight failed -- fix the items above before building."
     exit 1
 }
-Write-Host "Preflight OK. Manual items still to eyeball: #5 splash colours, #7 icons, #8 theme." -ForegroundColor Green
 
+# Sync active store env to .env so pubspec's bundled .env asset matches
+if ($ResolvedEnvFile -ne ".env") {
+    Copy-Item -Path $ResolvedEnvFile -Destination ".env" -Force
+}
+
+Write-Host "Preflight OK." -ForegroundColor Green
+
+# --- 4. Clean & Build Web ---
 Write-Host "Cleaning..." -ForegroundColor Cyan
 flutter clean | Out-Null
 flutter pub get | Out-Null
 
-# --dart-define-from-file=.env compiles the config INTO main.dart.js so the app
-#   does not depend on IIS serving the .env asset at runtime.
-# --pwa-strategy=none disables the Flutter service worker. On a LAN/IIS deploy
-#   the offline PWA cache isn't needed and it repeatedly served STALE builds
-#   (old CanvasKit-from-CDN bootstrap) after redeploys. No SW = always fresh.
-Write-Host "Building web (offline, local CanvasKit, compiled-in config, no service worker)..." -ForegroundColor Cyan
-flutter build web --release --no-web-resources-cdn --dart-define-from-file=.env --pwa-strategy=none --dart-define=CLIENT_ID=$Client
+Write-Host "Building web for $($Brand.DisplayName) (offline CanvasKit, compiled-in config, no service worker)..." -ForegroundColor Cyan
+flutter build web --release --no-web-resources-cdn --dart-define-from-file=$ResolvedEnvFile --pwa-strategy=none --dart-define=CLIENT_ID=$BrandKey --dart-define=BRAND=$BrandKey
 if ($LASTEXITCODE -ne 0) { Write-Error "flutter build failed."; exit 1 }
 
-# --- cache-bust: every store shares one LAN IP/origin, so stamp the entry
-#     scripts with a per-client build id the browser has never seen before ---
+# --- 5. Stamp build/web/index.html, manifest.json, and flutter_bootstrap.js ---
 $utf8NoBom = New-Object System.Text.UTF8Encoding($false)
+
 $indexPath = (Resolve-Path "build/web/index.html").Path
-$indexContent = [System.IO.File]::ReadAllText($indexPath, $utf8NoBom) -replace '__BUILD_ID__', $BuildId
+$indexContent = [System.IO.File]::ReadAllText($indexPath, $utf8NoBom)
+$indexContent = $indexContent -replace '__BUILD_ID__', $BuildId
+$indexContent = $indexContent -replace 'class="splash-logo"\s+src="[^"]+"', "class=`"splash-logo`" src=`"$($Brand.SplashLogo)`""
+$indexContent = $indexContent -replace '<title>[^<]+</title>', "<title>$($Brand.DisplayName)</title>"
+$indexContent = $indexContent -replace 'name="apple-mobile-web-app-title"\s+content="[^"]+"', "name=`"apple-mobile-web-app-title`" content=`"$($Brand.DisplayName)`""
 [System.IO.File]::WriteAllText($indexPath, $indexContent, $utf8NoBom)
+
+$manifestPath = "build/web/manifest.json"
+if (Test-Path $manifestPath) {
+    $resolvedManifest = (Resolve-Path $manifestPath).Path
+    $m = [System.IO.File]::ReadAllText($resolvedManifest, $utf8NoBom) | ConvertFrom-Json
+    $m.name = $Brand.DisplayName
+    $m.short_name = $Brand.DisplayName
+    [System.IO.File]::WriteAllText($resolvedManifest, ($m | ConvertTo-Json -Depth 5), $utf8NoBom)
+}
 
 $bootstrapPath = (Resolve-Path "build/web/flutter_bootstrap.js").Path
 $bootstrapContent = [System.IO.File]::ReadAllText($bootstrapPath, $utf8NoBom) -replace '"main\.dart\.js"', "`"main.dart.js?v=$BuildId`""
@@ -113,12 +149,13 @@ $versionPath = "build/web/version.json"
 if (Test-Path $versionPath) {
     $resolvedVersionPath = (Resolve-Path $versionPath).Path
     $v = [System.IO.File]::ReadAllText($resolvedVersionPath, $utf8NoBom) | ConvertFrom-Json
-    $v | Add-Member -NotePropertyName client -NotePropertyValue $Client -Force
+    $v | Add-Member -NotePropertyName client -NotePropertyValue $BrandKey -Force
+    $v | Add-Member -NotePropertyName brand -NotePropertyValue $Brand.DisplayName -Force
     $v | Add-Member -NotePropertyName build_id -NotePropertyValue $BuildId -Force
     [System.IO.File]::WriteAllText($resolvedVersionPath, ($v | ConvertTo-Json), $utf8NoBom)
 }
 
-# --- verify the build is actually offline-safe ---
+# --- 6. Verify Offline Build Integrity ---
 $bootstrap = "build/web/flutter_bootstrap.js"
 $hasLocalFlag = Select-String -Path $bootstrap -Pattern 'useLocalCanvasKit":true' -Quiet
 $hasCanvasKit = (Test-Path "build/web/canvaskit/canvaskit.js") -and
@@ -135,6 +172,10 @@ if (-not (Select-String -Path "build/web/index.html" -Pattern "flutter_bootstrap
     Write-Error "index.html cache-bust stamp missing. Aborting."
     exit 1
 }
+if (-not (Select-String -Path "build/web/index.html" -Pattern ([regex]::Escape($Brand.SplashLogo)) -Quiet)) {
+    Write-Error "index.html splash logo was not stamped with $($Brand.SplashLogo). Aborting."
+    exit 1
+}
 if (-not (Select-String -Path $bootstrap -Pattern "main.dart.js\?v=$BuildId" -Quiet)) {
     Write-Error "main.dart.js cache-bust stamp missing from $bootstrap. Aborting."
     exit 1
@@ -148,10 +189,9 @@ if (-not $hasCanvasKit) {
     exit 1
 }
 
-Write-Host "OK: useLocalCanvasKit=true, CanvasKit bundled locally." -ForegroundColor Green
+Write-Host "OK: Built $($Brand.DisplayName) ($BrandKey) with local CanvasKit + stamped splash." -ForegroundColor Green
 if ($hasWebConfig) { Write-Host "OK: web.config present (IIS MIME types + SPA routing)." -ForegroundColor Green }
 else { Write-Warning "web.config not found in build output -- IIS will 404 on .wasm." }
 
 Write-Host ""
 Write-Host "Deploy the ENTIRE build/web/ folder to IIS (incl. canvaskit/ and web.config)." -ForegroundColor Green
-Write-Host "Then hard-refresh / clear the service worker on any machine that saw the old build." -ForegroundColor Yellow

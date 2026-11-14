@@ -85,7 +85,7 @@ Future<void> init() async {
 /// from the one last seen, drop the previous store's sessions so a waiter
 /// login or table session never leaks across stores. Device id is kept.
 Future<void> _resetSessionsOnClientChange(SharedPreferences prefs) async {
-  const clientId = String.fromEnvironment('CLIENT_ID');
+  final clientId = AppConfig.clientId;
   if (clientId.isEmpty) return;
   const key = 'app_client_id';
   if (prefs.getString(key) == clientId) return;

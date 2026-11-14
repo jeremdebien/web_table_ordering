@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:get_it/get_it.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../../../core/config/brand_config.dart';
 import '../../../../core/utils/splash_dismisser.dart';
 import '../../data/table_qr_session.dart';
 
@@ -37,14 +38,15 @@ class _TableQrTokenPageState extends State<TableQrTokenPage> {
 
   @override
   Widget build(BuildContext context) {
+    final brand = BrandConfig.current;
     return SplashDismisser(
-      precache: const AssetImage('assets/images/nyx.jpg'),
+      precache: brand.backgroundImage,
       child: Scaffold(
         body: Stack(
           children: [
             Container(
-              decoration: const BoxDecoration(
-                image: DecorationImage(image: AssetImage('assets/images/nyx.jpg'), fit: BoxFit.cover),
+              decoration: BoxDecoration(
+                image: DecorationImage(image: brand.backgroundImage, fit: BoxFit.cover),
               ),
             ),
             Container(color: Colors.black.withValues(alpha: 0.45)),

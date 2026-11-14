@@ -1,6 +1,7 @@
 import 'dart:ui';
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
+import '../../../../core/config/brand_config.dart';
 import '../../../../core/utils/splash_dismisser.dart';
 
 /// Generic branded landing shown at `/`. Purely informational — customers reach
@@ -11,15 +12,16 @@ class WelcomePage extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final brand = BrandConfig.current;
     return SplashDismisser(
-      precache: const AssetImage('assets/images/nyx.jpg'),
+      precache: brand.backgroundImage,
       child: Scaffold(
         body: Stack(
           children: [
             Container(
-              decoration: const BoxDecoration(
+              decoration: BoxDecoration(
                 image: DecorationImage(
-                  image: AssetImage('assets/images/nyx.jpg'),
+                  image: brand.backgroundImage,
                   fit: BoxFit.cover,
                 ),
               ),
@@ -53,7 +55,7 @@ class WelcomePage extends StatelessWidget {
                             ),
                             child: ClipOval(
                               child: Image.asset(
-                                'assets/images/nyx_logo.jpg',
+                                brand.logoAsset,
                                 fit: BoxFit.contain,
                                 width: 140,
                                 height: 140,
@@ -65,7 +67,7 @@ class WelcomePage extends StatelessWidget {
                         Stack(
                           children: [
                             Text(
-                              'Welcome to Nyx',
+                              brand.welcomeTitle,
                               textAlign: TextAlign.center,
                               style: TextStyle(
                                 fontSize: 26,
@@ -76,10 +78,10 @@ class WelcomePage extends StatelessWidget {
                                   ..color = Colors.black,
                               ),
                             ),
-                            const Text(
-                              'Welcome to Nyx',
+                            Text(
+                              brand.welcomeTitle,
                               textAlign: TextAlign.center,
-                              style: TextStyle(
+                              style: const TextStyle(
                                 fontSize: 26,
                                 fontWeight: FontWeight.bold,
                                 color: Colors.white,
@@ -91,7 +93,7 @@ class WelcomePage extends StatelessWidget {
                         Stack(
                           children: [
                             Text(
-                              'A place where gastronomy meets grandeur.',
+                              brand.tagline,
                               textAlign: TextAlign.center,
                               style: TextStyle(
                                 fontSize: 16,
@@ -102,10 +104,10 @@ class WelcomePage extends StatelessWidget {
                                   ..color = Colors.black,
                               ),
                             ),
-                            const Text(
-                              'A place where gastronomy meets grandeur.',
+                            Text(
+                              brand.tagline,
                               textAlign: TextAlign.center,
-                              style: TextStyle(
+                              style: const TextStyle(
                                 fontSize: 16,
                                 fontWeight: FontWeight.bold,
                                 color: Colors.amber,
