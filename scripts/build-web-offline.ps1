@@ -62,14 +62,18 @@ foreach ($r in $refs) {
     elseif ($sharedImages -notcontains $r -and $r -notmatch [regex]::Escape($assetKey)) { $warnings += "Image does not look like '$assetKey': $r (checklist #3)" }
 }
 
-$index = Get-Content web/index.html -Raw
-if ($index -notmatch "splash-logo`" src=`"assets/assets/images/$([regex]::Escape($assetKey))") {
-    $problems += "web/index.html splash logo is not a $assetKey image (checklist #4)."
+$index = Get-Content web/index.html -Raw -Encoding utf8
+if ($index -notmatch 'splash-logo"\s+src="assets/(assets/images/[^"]+)"') {
+    $problems += "web/index.html splash logo src attribute is missing or invalid (checklist #4)."
+} elseif (-not (Test-Path $Matches[1])) {
+    $problems += "web/index.html splash logo file does not exist: $($Matches[1]) (checklist #4)."
+} elseif ($index -notmatch "splash-logo`" src=`"assets/assets/images/$([regex]::Escape($assetKey))") {
+    $warnings += "web/index.html splash logo is not a $assetKey image (checklist #4)."
 }
 if ($index -match '<title>web_table_ordering</title>|apple-mobile-web-app-title" content="web_table_ordering"') {
     $warnings += "web/index.html title is still 'web_table_ordering' (checklist #6)."
 }
-if ((Get-Content web/manifest.json -Raw) -match '"name": "web_table_ordering"') {
+if ((Get-Content web/manifest.json -Raw -Encoding utf8) -match '"name": "web_table_ordering"') {
     $warnings += "web/manifest.json name is still the default (checklist #7)."
 }
 
@@ -96,22 +100,31 @@ if ($LASTEXITCODE -ne 0) { Write-Error "flutter build failed."; exit 1 }
 
 # --- cache-bust: every store shares one LAN IP/origin, so stamp the entry
 #     scripts with a per-client build id the browser has never seen before ---
-$indexPath = "build/web/index.html"
-(Get-Content $indexPath -Raw) -replace '__BUILD_ID__', $BuildId | Set-Content $indexPath -Encoding utf8 -NoNewline
-$bootstrapPath = "build/web/flutter_bootstrap.js"
-(Get-Content $bootstrapPath -Raw) -replace '"main\.dart\.js"', "`"main.dart.js?v=$BuildId`"" | Set-Content $bootstrapPath -Encoding utf8 -NoNewline
+$utf8NoBom = New-Object System.Text.UTF8Encoding($false)
+$indexPath = (Resolve-Path "build/web/index.html").Path
+$indexContent = [System.IO.File]::ReadAllText($indexPath, $utf8NoBom) -replace '__BUILD_ID__', $BuildId
+[System.IO.File]::WriteAllText($indexPath, $indexContent, $utf8NoBom)
+
+$bootstrapPath = (Resolve-Path "build/web/flutter_bootstrap.js").Path
+$bootstrapContent = [System.IO.File]::ReadAllText($bootstrapPath, $utf8NoBom) -replace '"main\.dart\.js"', "`"main.dart.js?v=$BuildId`""
+[System.IO.File]::WriteAllText($bootstrapPath, $bootstrapContent, $utf8NoBom)
+
 $versionPath = "build/web/version.json"
 if (Test-Path $versionPath) {
-    $v = Get-Content $versionPath -Raw | ConvertFrom-Json
+    $resolvedVersionPath = (Resolve-Path $versionPath).Path
+    $v = [System.IO.File]::ReadAllText($resolvedVersionPath, $utf8NoBom) | ConvertFrom-Json
     $v | Add-Member -NotePropertyName client -NotePropertyValue $Client -Force
     $v | Add-Member -NotePropertyName build_id -NotePropertyValue $BuildId -Force
-    $v | ConvertTo-Json | Set-Content $versionPath -Encoding utf8
+    [System.IO.File]::WriteAllText($resolvedVersionPath, ($v | ConvertTo-Json), $utf8NoBom)
 }
 
 # --- verify the build is actually offline-safe ---
 $bootstrap = "build/web/flutter_bootstrap.js"
 $hasLocalFlag = Select-String -Path $bootstrap -Pattern 'useLocalCanvasKit":true' -Quiet
-$hasCanvasKit = (Test-Path "build/web/canvaskit/canvaskit.js") -and (Test-Path "build/web/canvaskit/canvaskit.wasm")
+$hasCanvasKit = (Test-Path "build/web/canvaskit/canvaskit.js") -and
+                (Test-Path "build/web/canvaskit/canvaskit.wasm") -and
+                (Test-Path "build/web/canvaskit/chromium/canvaskit.wasm") -and
+                (Test-Path "build/web/canvaskit/webparagraph/canvaskit.wasm")
 $hasWebConfig = Test-Path "build/web/web.config"
 
 if (-not $hasLocalFlag) {

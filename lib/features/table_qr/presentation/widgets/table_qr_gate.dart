@@ -58,7 +58,9 @@ class _TableQrGateState extends State<TableQrGate> {
     if (auth is! AuthAuthenticated) return false;
 
     try {
-      final table = await GetIt.instance<TableDataSource>().getTableByUuid(widget.tableUuid);
+      final table = await GetIt.instance<TableDataSource>()
+          .getTableByUuid(widget.tableUuid)
+          .timeout(const Duration(seconds: 5));
       return session.adoptStaffToken(tableId: table.id, tableUuid: widget.tableUuid);
     } catch (_) {
       return false;

@@ -18,6 +18,7 @@
 
   <meta charset="UTF-8">
   <meta content="IE=Edge" http-equiv="X-UA-Compatible">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
   <meta name="description" content="A new Flutter project.">
 
   <!-- iOS meta tags & icons -->
@@ -39,10 +40,13 @@
   <style>
     /* Dark base so there is never a white flash behind Flutter's host,
        before the splash paints, or after it is removed. */
-    html, body { margin: 0; padding: 0; background: #121212; }
+    html, body { margin: 0; padding: 0; width: 100%; height: 100%; background: #121212; overflow: hidden; }
     #splash {
       position: fixed;
       inset: 0;
+      width: 100%;
+      height: 100%;
+      height: 100dvh;
       z-index: 2147483647;
       display: flex;
       flex-direction: column;
@@ -164,18 +168,21 @@
     window.removeSplash = function () {
       if (window.__splashMsgTimer) window.clearInterval(window.__splashMsgTimer);
       var s = document.getElementById('splash');
-      if (!s) return;
-      s.classList.add('splash--hidden');
-      s.addEventListener('transitionend', function () {
+      if (!s || s.dataset.removing === '1') return;
+      s.dataset.removing = '1';
+      var cleanup = function () {
         if (s && s.parentNode) s.parentNode.removeChild(s);
-      }, { once: true });
+      };
+      s.classList.add('splash--hidden');
+      s.addEventListener('transitionend', cleanup, { once: true });
+      // Fallback for Samsung One UI "Remove animations" (prefers-reduced-motion),
+      // backgrounded tabs, or Galaxy Fold/Flip display continuity transitions
+      // where CSS transitionend may not fire.
+      window.setTimeout(cleanup, 450);
     };
-    // Safety fallback: never leave the splash up longer than 30s. This is a
-    // last resort for a genuine hang only — the normal path is the Dart side
-    // dismissing the splash once the entry page is painted. Kept high so it
-    // does not fire early on slow mobile networks (CanvasKit + app can take a
-    // while to download over a poor connection).
-    window.setTimeout(function () { window.removeSplash(); }, 30000);
+    // Safety fallback: never leave the splash up longer than 12s if an early
+    // network or init error prevents the Dart side from firing removeSplash().
+    window.setTimeout(function () { window.removeSplash(); }, 12000);
   </script>
 
   <script>

@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:get_it/get_it.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../../../core/utils/splash_dismisser.dart';
 import '../../data/table_qr_session.dart';
 
 /// Entry point of a dynamic table QR (`/t/:token`, printed by the POS).
@@ -36,29 +37,32 @@ class _TableQrTokenPageState extends State<TableQrTokenPage> {
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      body: Stack(
-        children: [
-          Container(
-            decoration: const BoxDecoration(
-              image: DecorationImage(image: AssetImage('assets/images/nyx.jpg'), fit: BoxFit.cover),
+    return SplashDismisser(
+      precache: const AssetImage('assets/images/nyx.jpg'),
+      child: Scaffold(
+        body: Stack(
+          children: [
+            Container(
+              decoration: const BoxDecoration(
+                image: DecorationImage(image: AssetImage('assets/images/nyx.jpg'), fit: BoxFit.cover),
+              ),
             ),
-          ),
-          Container(color: Colors.black.withValues(alpha: 0.45)),
-          const Center(
-            child: Column(
-              mainAxisAlignment: MainAxisAlignment.center,
-              children: [
-                SizedBox(width: 48, height: 48, child: CircularProgressIndicator(color: Colors.white, strokeWidth: 3)),
-                SizedBox(height: 20),
-                Text(
-                  'Finding your table…',
-                  style: TextStyle(color: Colors.white, fontSize: 16, fontWeight: FontWeight.bold),
-                ),
-              ],
+            Container(color: Colors.black.withValues(alpha: 0.45)),
+            const Center(
+              child: Column(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  SizedBox(width: 48, height: 48, child: CircularProgressIndicator(color: Colors.white, strokeWidth: 3)),
+                  SizedBox(height: 20),
+                  Text(
+                    'Finding your table…',
+                    style: TextStyle(color: Colors.white, fontSize: 16, fontWeight: FontWeight.bold),
+                  ),
+                ],
+              ),
             ),
-          ),
-        ],
+          ],
+        ),
       ),
     );
   }

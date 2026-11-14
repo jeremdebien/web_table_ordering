@@ -11,6 +11,7 @@ class TablePage extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final routeUuid = GoRouterState.of(context).pathParameters['uuid'] ?? '';
     return SplashDismisser(
       precache: const AssetImage('assets/images/nyx.jpg'),
       child: AnnotatedRegion<SystemUiOverlayStyle>(
@@ -22,8 +23,6 @@ class TablePage extends StatelessWidget {
           listener: (context, state) {
             if (state is TableLoaded) {
               context.read<CartBloc>().add(LoadActiveOrder(state.table.tableId));
-            } else if (state is TableError) {
-              context.go('/404');
             }
           },
           child: Scaffold(
@@ -37,16 +36,19 @@ class TablePage extends StatelessWidget {
                     ),
                   ),
                 ),
-                Center(
-                  child: BlocBuilder<TableBloc, TableState>(
-                    builder: (context, state) {
-                      if (state is TableLoading) {
-                        return const CircularProgressIndicator();
-                      } else if (state is TableLoaded) {
-                        final table = state.table;
-                        return Column(
-                          mainAxisAlignment: MainAxisAlignment.center,
-                          children: [
+                SafeArea(
+                  child: Center(
+                    child: SingleChildScrollView(
+                      padding: const EdgeInsets.symmetric(vertical: 24),
+                      child: BlocBuilder<TableBloc, TableState>(
+                        builder: (context, state) {
+                          if (state is TableLoading) {
+                            return const CircularProgressIndicator(color: Colors.white);
+                          } else if (state is TableLoaded) {
+                            final table = state.table;
+                            return Column(
+                              mainAxisAlignment: MainAxisAlignment.center,
+                              children: [
                             ClipOval(
                               child: Image.asset(
                                 'assets/images/nyx_logo.jpg',
@@ -442,13 +444,60 @@ class TablePage extends StatelessWidget {
                           ],
                         );
                       } else if (state is TableError) {
-                        // This will be handled by the listener, but we can show a fallback here
-                        return Text('Error: ${state.message}');
+                        return Container(
+                          margin: const EdgeInsets.symmetric(horizontal: 24),
+                          padding: const EdgeInsets.all(24),
+                          constraints: const BoxConstraints(maxWidth: 400),
+                          decoration: BoxDecoration(
+                            color: Colors.black.withValues(alpha: 0.75),
+                            borderRadius: BorderRadius.circular(20),
+                            border: Border.all(color: Colors.white24),
+                          ),
+                          child: Column(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              const Icon(Icons.wifi_off_rounded, color: Colors.white, size: 48),
+                              const SizedBox(height: 16),
+                              const Text(
+                                'Could not load table',
+                                textAlign: TextAlign.center,
+                                style: TextStyle(
+                                  color: Colors.white,
+                                  fontSize: 18,
+                                  fontWeight: FontWeight.bold,
+                                ),
+                              ),
+                              const SizedBox(height: 8),
+                              const Text(
+                                'Please check that you are connected to the store Wi-Fi (with Mobile Data / VPN turned off) and try again.',
+                                textAlign: TextAlign.center,
+                                style: TextStyle(color: Colors.white70, fontSize: 14, height: 1.4),
+                              ),
+                              if (routeUuid.isNotEmpty) ...[
+                                const SizedBox(height: 20),
+                                ElevatedButton.icon(
+                                  style: ElevatedButton.styleFrom(
+                                    backgroundColor: Colors.white,
+                                    foregroundColor: Colors.black,
+                                    shape: RoundedRectangleBorder(
+                                      borderRadius: BorderRadius.circular(12),
+                                    ),
+                                  ),
+                                  onPressed: () => context.read<TableBloc>().add(GetTable(routeUuid)),
+                                  icon: const Icon(Icons.refresh, size: 18),
+                                  label: const Text('Retry'),
+                                ),
+                              ],
+                            ],
+                          ),
+                        );
                       }
-                      return const Text('Loading table info...');
+                      return const CircularProgressIndicator(color: Colors.white);
                     },
                   ),
                 ),
+              ),
+            ),
               ],
             ),
           ),

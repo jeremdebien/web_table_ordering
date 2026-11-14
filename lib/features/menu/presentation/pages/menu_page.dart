@@ -8,6 +8,7 @@ import 'package:web_table_ordering/features/orders/presentation/bloc/cart_bloc.d
 import 'package:web_table_ordering/features/table/presentation/bloc/table_bloc.dart';
 import '../../../../core/di/injection_container.dart';
 import '../../../../core/router/staff_routes.dart';
+import '../../../../core/utils/splash_dismisser.dart';
 import '../../../auth/presentation/bloc/auth_bloc.dart';
 import '../../data/datasources/menu_data_source.dart';
 import '../../data/models/instruction_group_model.dart';
@@ -161,8 +162,10 @@ class _MenuPageState extends State<MenuPage> {
 
   @override
   Widget build(BuildContext context) {
-    return MultiBlocListener(
-      listeners: [
+    return SplashDismisser(
+      precache: _heroImage,
+      child: MultiBlocListener(
+        listeners: [
         BlocListener<TableBloc, TableState>(
           listenWhen: (previous, current) => !widget.kiosk,
           listener: (context, state) {
@@ -296,7 +299,40 @@ class _MenuPageState extends State<MenuPage> {
                           );
                         }
                         if (state is MenuError) {
-                          return Center(child: Text(state.message));
+                          return Center(
+                            child: Padding(
+                              padding: const EdgeInsets.all(24),
+                              child: Column(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  const Icon(Icons.wifi_off_rounded, size: 48, color: Colors.black54),
+                                  const SizedBox(height: 12),
+                                  const Text(
+                                    'Could not load the menu.',
+                                    textAlign: TextAlign.center,
+                                    style: TextStyle(fontSize: 17, fontWeight: FontWeight.bold),
+                                  ),
+                                  const SizedBox(height: 6),
+                                  const Text(
+                                    'Please check that you are connected to the store Wi-Fi (with Mobile Data / VPN turned off) and try again.',
+                                    textAlign: TextAlign.center,
+                                    style: TextStyle(fontSize: 13.5, color: Colors.black54),
+                                  ),
+                                  const SizedBox(height: 16),
+                                  ElevatedButton.icon(
+                                    style: ElevatedButton.styleFrom(
+                                      backgroundColor: const Color(0xFF1A1A1A),
+                                      foregroundColor: Colors.white,
+                                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                                    ),
+                                    onPressed: () => context.read<MenuBloc>().add(LoadMenu()),
+                                    icon: const Icon(Icons.refresh, size: 18),
+                                    label: const Text('Retry'),
+                                  ),
+                                ],
+                              ),
+                            ),
+                          );
                         }
                         // Nothing visible (e.g. an active menu group with no
                         // items enabled): the layout below assumes at least
@@ -381,11 +417,14 @@ class _MenuPageState extends State<MenuPage> {
                           }
 
                           // Hero image height derived from the decoded asset's
-                          // aspect ratio so the full image is shown at screen
-                          // width with no cropping, whatever image is used.
-                          // Falls back to 0 until the image has decoded.
+                          // aspect ratio, capped to 35% of screen height so wide
+                          // or square screens (e.g. unfolded Galaxy Z Fold or
+                          // desktop mode) don't let the hero fill the whole viewport.
+                          final Size screenSize = MediaQuery.of(context).size;
+                          final double rawHeroHeight =
+                              screenSize.width * (_heroAspect ?? 0);
                           final double heroHeight =
-                              MediaQuery.of(context).size.width * (_heroAspect ?? 0);
+                              rawHeroHeight.clamp(0.0, screenSize.height * 0.35);
 
                           return CustomScrollView(
                             slivers: [
@@ -413,7 +452,8 @@ class _MenuPageState extends State<MenuPage> {
                                         child: const Image(
                                           image: _heroImage,
                                           width: double.infinity,
-                                          fit: BoxFit.fitWidth,
+                                          height: double.infinity,
+                                          fit: BoxFit.cover,
                                           alignment: Alignment.topCenter,
                                         ),
                                       ),
@@ -728,11 +768,13 @@ class _MenuPageState extends State<MenuPage> {
                                                   // Slightly > the real text block
                                                   // (~100px) to leave a hair of slack.
                                                   const double textBlock = 104;
-                                                  // Kiosk (tablet): 3 columns,
-                                                  // falling back to 2 on narrow
-                                                  // screens so cards stay usable.
-                                                  final int columns =
-                                                      widget.kiosk && constraints.crossAxisExtent >= 500 ? 3 : 2;
+                                                  // Adaptive columns: 2 on standard
+                                                  // phones, 3 on unfolded foldables /
+                                                  // tablets (>= 540px), 4 on wide
+                                                  // desktop viewports (>= 840px).
+                                                  final int columns = constraints.crossAxisExtent >= 840
+                                                      ? 4
+                                                      : (constraints.crossAxisExtent >= 500 ? 3 : 2);
                                                   final double itemWidth =
                                                       (constraints.crossAxisExtent -
                                                               hPadding * 2 -
@@ -969,6 +1011,7 @@ class _MenuPageState extends State<MenuPage> {
           ),
         ),
       ),
+    ),
     );
   }
 

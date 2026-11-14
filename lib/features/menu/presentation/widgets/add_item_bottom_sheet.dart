@@ -264,9 +264,16 @@ class _AddItemBottomSheetState extends State<AddItemBottomSheet> {
     // Hero height follows the sheet width (4:3) so the full-width sheet never
     // crops the image to a slit, capped by screen height to keep the options
     // visible (tighter cap when there are instructions to show).
-    final screen = MediaQuery.of(context).size;
-    final double heroCap = screen.height * (showInstructionsSection ? 0.4 : 0.5);
-    final double heroImageHeight = (screen.width * 0.75).clamp(200.0, heroCap < 200 ? 200.0 : heroCap);
+    final mediaQuery = MediaQuery.of(context);
+    final screen = mediaQuery.size;
+    final keyboardInset = mediaQuery.viewInsets.bottom;
+    final availableHeight = (screen.height - keyboardInset).clamp(220.0, screen.height);
+    final double heroCap = screen.height * (showInstructionsSection ? 0.35 : 0.45);
+    final double heroImageHeight = (screen.width * 0.75).clamp(180.0, heroCap < 180 ? 180.0 : heroCap);
+    final double maxSheetHeight = (availableHeight * 0.92).clamp(200.0, screen.height * 0.92);
+    final double minSheetHeight = keyboardInset > 0
+        ? 0.0
+        : (screen.height * 0.5).clamp(0.0, maxSheetHeight);
 
     return Container(
       decoration: const BoxDecoration(
@@ -276,12 +283,12 @@ class _AddItemBottomSheetState extends State<AddItemBottomSheet> {
       clipBehavior: Clip.antiAlias,
       child: Padding(
         padding: EdgeInsets.only(
-          bottom: MediaQuery.of(context).viewInsets.bottom,
+          bottom: keyboardInset,
         ),
         child: ConstrainedBox(
           constraints: BoxConstraints(
-            minHeight: screen.height * 0.5,
-            maxHeight: screen.height * 0.92,
+            minHeight: minSheetHeight,
+            maxHeight: maxSheetHeight,
           ),
           child: Column(
             mainAxisSize: MainAxisSize.min,

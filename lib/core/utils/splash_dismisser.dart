@@ -34,8 +34,12 @@ class _SplashDismisserState extends State<SplashDismisser> {
     final image = widget.precache;
     if (image != null) {
       // Keep the splash up until the background image is decoded and cached,
-      // so the page paints it on the very frame the splash fades out.
-      precacheImage(image, context).whenComplete(removeWebSplash);
+      // so the page paints it on the very frame the splash fades out. Cap the
+      // wait so a slow or interrupted decode during a foldable screen resize
+      // never holds the splash hostage.
+      precacheImage(image, context)
+          .timeout(const Duration(seconds: 3), onTimeout: () {})
+          .whenComplete(removeWebSplash);
     } else {
       WidgetsBinding.instance.addPostFrameCallback((_) => removeWebSplash());
     }

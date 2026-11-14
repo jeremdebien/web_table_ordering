@@ -69,17 +69,19 @@ class TableQrSession {
     if (!AppConfig.isLocal) return false;
     if (_dynamicMode != null) return _dynamicMode!;
     try {
-      final mode = await _client.rpc('table_qr_mode');
+      final mode = await _client.rpc('table_qr_mode').timeout(const Duration(seconds: 5));
       _dynamicMode = mode == 'dynamic';
     } catch (_) {
-      // Migration 0061 not applied → behave as static.
+      // Migration 0061 not applied or network timeout → behave as static.
       _dynamicMode = false;
     }
     return _dynamicMode!;
   }
 
   Future<TableQrResolution> resolve(String token) async {
-    final result = await _client.rpc('resolve_table_qr', params: {'p_token': token});
+    final result = await _client
+        .rpc('resolve_table_qr', params: {'p_token': token})
+        .timeout(const Duration(seconds: 6));
     final res = TableQrResolution.fromJson(Map<String, dynamic>.from(result as Map));
     if (res.isOk) await _store(token, res.tableUuid!, res.tableId!, res.expiresAt);
     return res;
@@ -92,7 +94,7 @@ class TableQrSession {
       final result = await _client.rpc('staff_table_qr', params: {
         'p_table_id': tableId,
         'p_client_id': AppConfig.posClientId,
-      });
+      }).timeout(const Duration(seconds: 5));
       final m = Map<String, dynamic>.from(result as Map);
       final token = m['token'] as String?;
       if (token == null) return false;

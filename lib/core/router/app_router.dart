@@ -1,3 +1,4 @@
+import 'package:flutter/widgets.dart';
 import 'package:go_router/go_router.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:get_it/get_it.dart';
@@ -19,6 +20,7 @@ import '../../features/table_qr/presentation/pages/qr_expired_page.dart';
 import '../../features/table_qr/presentation/pages/table_qr_token_page.dart';
 import '../../features/table_qr/presentation/widgets/table_qr_gate.dart';
 import '../pages/not_found_page.dart';
+import '../utils/splash_dismisser.dart';
 import 'staff_routes.dart';
 
 /// [kiosk] is the Android self-order build (`main_kiosk.dart`): `/` opens the
@@ -67,41 +69,47 @@ GoRouter _buildRouter({required bool kiosk, required bool waiter}) => GoRouter(
         // as `/staff`; unauthenticated hits fall back to the PIN login.
         GoRoute(
           path: 'menu',
-          builder: (context, state) => BlocBuilder<AuthBloc, AuthState>(
-            builder: (context, authState) {
-              if (authState is! AuthAuthenticated) return const RootGate();
-              return BlocProvider(
-                create: (_) => GetIt.instance<MenuAdminBloc>()..add(const LoadCuration()),
-                child: const MenuAdminPage(),
-              );
-            },
+          builder: (context, state) => SplashDismisser(
+            child: BlocBuilder<AuthBloc, AuthState>(
+              builder: (context, authState) {
+                if (authState is! AuthAuthenticated) return const RootGate();
+                return BlocProvider(
+                  create: (_) => GetIt.instance<MenuAdminBloc>()..add(const LoadCuration()),
+                  child: const MenuAdminPage(),
+                );
+              },
+            ),
           ),
         ),
         // Staff clear-orders floor plan. Same waiter-session gate as `/staff`.
         GoRoute(
           path: 'tables',
-          builder: (context, state) => BlocBuilder<AuthBloc, AuthState>(
-            builder: (context, authState) {
-              if (authState is! AuthAuthenticated) return const RootGate();
-              return BlocProvider(
-                create: (_) => GetIt.instance<ClearOrdersBloc>()..add(const LoadTables()),
-                child: const ClearOrdersPage(),
-              );
-            },
+          builder: (context, state) => SplashDismisser(
+            child: BlocBuilder<AuthBloc, AuthState>(
+              builder: (context, authState) {
+                if (authState is! AuthAuthenticated) return const RootGate();
+                return BlocProvider(
+                  create: (_) => GetIt.instance<ClearOrdersBloc>()..add(const LoadTables()),
+                  child: const ClearOrdersPage(),
+                );
+              },
+            ),
           ),
         ),
         // Waiter "Add Order" table picker: the clear-orders floor plan in
         // order mode. Same waiter-session gate as `/staff`.
         GoRoute(
           path: 'order',
-          builder: (context, state) => BlocBuilder<AuthBloc, AuthState>(
-            builder: (context, authState) {
-              if (authState is! AuthAuthenticated) return const RootGate();
-              return BlocProvider(
-                create: (_) => GetIt.instance<ClearOrdersBloc>()..add(const LoadTables()),
-                child: const ClearOrdersPage(orderMode: true),
-              );
-            },
+          builder: (context, state) => SplashDismisser(
+            child: BlocBuilder<AuthBloc, AuthState>(
+              builder: (context, authState) {
+                if (authState is! AuthAuthenticated) return const RootGate();
+                return BlocProvider(
+                  create: (_) => GetIt.instance<ClearOrdersBloc>()..add(const LoadTables()),
+                  child: const ClearOrdersPage(orderMode: true),
+                );
+              },
+            ),
           ),
         ),
       ],
@@ -122,19 +130,24 @@ GoRouter _buildRouter({required bool kiosk, required bool waiter}) => GoRouter(
       routes: [
         GoRoute(
           path: 'menu',
-          builder: (context, state) =>
-              TableQrGate(tableUuid: state.pathParameters['uuid']!, child: const MenuPage()),
+          builder: (context, state) {
+            final uuid = state.pathParameters['uuid']!;
+            _ensureTableLoaded(context, uuid);
+            return TableQrGate(tableUuid: uuid, child: const MenuPage());
+          },
         ),
         GoRoute(
           path: 'order_summary',
-          builder: (context, state) =>
-              TableQrGate(tableUuid: state.pathParameters['uuid']!, child: const OrderSummaryPage()),
+          builder: (context, state) {
+            final uuid = state.pathParameters['uuid']!;
+            _ensureTableLoaded(context, uuid);
+            return TableQrGate(tableUuid: uuid, child: const OrderSummaryPage());
+          },
         ),
       ],
       builder: (context, state) {
         final uuid = state.pathParameters['uuid']!;
-        // Load table context
-        context.read<TableBloc>().add(GetTable(uuid));
+        _ensureTableLoaded(context, uuid);
         return TableQrGate(tableUuid: uuid, child: const TablePage());
       },
     ),
@@ -144,3 +157,10 @@ GoRouter _buildRouter({required bool kiosk, required bool waiter}) => GoRouter(
     ),
   ],
 );
+
+void _ensureTableLoaded(BuildContext context, String uuid) {
+  final bloc = context.read<TableBloc>();
+  final current = bloc.state;
+  if (current is TableLoaded && current.table.uuid == uuid) return;
+  bloc.add(GetTable(uuid));
+}

@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
+import '../../../../core/utils/splash_dismisser.dart';
 import '../bloc/table_bloc.dart';
 
 /// Resolves a legacy QR `table` name into its table UUID and forwards to
@@ -57,56 +58,59 @@ class _QrResolverPageState extends State<QrResolverPage> {
 
   @override
   Widget build(BuildContext context) {
-    return BlocListener<TableBloc, TableState>(
-      listener: (context, state) {
-        if (state is TableLoaded) {
-          final uuid = state.table.uuid;
-          if (uuid != null && uuid.isNotEmpty) {
-            _succeed(uuid);
-          } else {
+    return SplashDismisser(
+      precache: const AssetImage('assets/images/nyx.jpg'),
+      child: BlocListener<TableBloc, TableState>(
+        listener: (context, state) {
+          if (state is TableLoaded) {
+            final uuid = state.table.uuid;
+            if (uuid != null && uuid.isNotEmpty) {
+              _succeed(uuid);
+            } else {
+              _fail();
+            }
+          } else if (state is TableError) {
             _fail();
           }
-        } else if (state is TableError) {
-          _fail();
-        }
-      },
-      child: Scaffold(
-        body: Stack(
-          children: [
-            Container(
-              decoration: const BoxDecoration(
-                image: DecorationImage(
-                  image: AssetImage('assets/images/nyx.jpg'),
-                  fit: BoxFit.cover,
+        },
+        child: Scaffold(
+          body: Stack(
+            children: [
+              Container(
+                decoration: const BoxDecoration(
+                  image: DecorationImage(
+                    image: AssetImage('assets/images/nyx.jpg'),
+                    fit: BoxFit.cover,
+                  ),
                 ),
               ),
-            ),
-            Container(color: Colors.black.withValues(alpha: 0.45)),
-            const Center(
-              child: Column(
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: [
-                  SizedBox(
-                    width: 48,
-                    height: 48,
-                    child: CircularProgressIndicator(
-                      color: Colors.white,
-                      strokeWidth: 3,
+              Container(color: Colors.black.withValues(alpha: 0.45)),
+              const Center(
+                child: Column(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    SizedBox(
+                      width: 48,
+                      height: 48,
+                      child: CircularProgressIndicator(
+                        color: Colors.white,
+                        strokeWidth: 3,
+                      ),
                     ),
-                  ),
-                  SizedBox(height: 20),
-                  Text(
-                    'Finding your table…',
-                    style: TextStyle(
-                      color: Colors.white,
-                      fontSize: 16,
-                      fontWeight: FontWeight.bold,
+                    SizedBox(height: 20),
+                    Text(
+                      'Finding your table…',
+                      style: TextStyle(
+                        color: Colors.white,
+                        fontSize: 16,
+                        fontWeight: FontWeight.bold,
+                      ),
                     ),
-                  ),
-                ],
+                  ],
+                ),
               ),
-            ),
-          ],
+            ],
+          ),
         ),
       ),
     );

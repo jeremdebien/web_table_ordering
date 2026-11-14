@@ -4,17 +4,29 @@
 # CLIENT = vikings      <-- change to this store (same as branch client/<name>)
 #
 # Before building, on the client/<name> branch:
-#   - .env is this store's
-#   - assets/images/<name>.jpg, <name>_logo.jpg, <name>_menubg.jpg
-#   - web/index.html splash logo, splash colours, <title>
+#   - .env is this store's (APP_MODE, LOCAL_SUPABASE_URL, LOCAL_SUPABASE_ANON_KEY, POS_CLIENT_ID)
+#   - assets/images/<name>.jpg, <name>_logo.jpg, <name>_menubg.jpg (or shared/kept styling)
+#   - web/index.html splash logo, splash colours, <title>, <meta name="viewport">
 #   - web/manifest.json name, favicon, icons
+#   - web/web.config present (MIME types, SPA rewrite excluding static assets, compression)
 #   (full checklist at the top of scripts/build-web-offline.ps1)
 
-# RECOMMENDED: checks the list above, cache-busts, verifies offline build
-powershell -File scripts/build-web-offline.ps1 -Client vikings
+# RECOMMENDED: preflight checks, clean build, UTF-8 safe cache-bust stamp,
+# and verifies local CanvasKit (root + chromium + webparagraph variants) + web.config
+powershell -ExecutionPolicy Bypass -File scripts/build-web-offline.ps1 -Client vikings
 
-# Manual build (NO cache-bust stamp or checks -- phones may show another store's cached UI)
+# Auto-detect client name from current git branch (e.g. client/vikings-dev -> vikings-dev)
+powershell -ExecutionPolicy Bypass -File scripts/build-web-offline.ps1
+
+# Manual build (requires manual cache-bust replacement of __BUILD_ID__ in build/web/index.html)
 flutter build web --release --no-web-resources-cdn --dart-define-from-file=.env --pwa-strategy=none --dart-define=CLIENT_ID=vikings
+
+# IIS deployment checklist (deploy the ENTIRE build/web/ folder):
+#   1. Copy all of build/web/* to the IIS site root (including web.config,
+#      canvaskit/, canvaskit/chromium/, canvaskit/webparagraph/, assets/, icons/).
+#   2. Ensure IIS "URL Rewrite" module and Static/Dynamic Compression are enabled.
+#   3. On Samsung phones (S26 / Z Fold / Z Flip) using local LAN mode, ensure
+#      store Wi-Fi is connected and Mobile Data / Samsung Secure Wi-Fi VPN is off.
 
 # Android kiosk (self-order)
 flutter run -d windows -t lib/main_kiosk.dart --dart-define-from-file=.env
