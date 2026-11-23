@@ -4,6 +4,8 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:get_it/get_it.dart';
 import '../data/datasources/user_data_source.dart';
 import '../data/models/auth_user_model.dart';
+import '../../../core/errors/app_error.dart';
+import '../../../core/widgets/error_panel.dart';
 import 'bloc/auth_bloc.dart';
 
 const _bg = Color(0xff121212);
@@ -59,6 +61,11 @@ class _ElevatedPinDialogState extends State<_ElevatedPinDialog> {
   bool _verifying = false;
   String? _error;
 
+  /// Set when the PIN couldn't be checked at all (network / server), as
+  /// opposed to a wrong or unauthorized PIN in [_error].
+  AppError? _techError;
+  String _lastPin = '';
+
   void _append(String digit) {
     if (_verifying || _pin.length >= _maxLength) return;
     HapticFeedback.selectionClick();
@@ -75,9 +82,11 @@ class _ElevatedPinDialogState extends State<_ElevatedPinDialog> {
 
   Future<void> _submit() async {
     if (_verifying || _pin.isEmpty) return;
+    _lastPin = _pin;
     setState(() {
       _verifying = true;
       _error = null;
+      _techError = null;
     });
     try {
       final user = await GetIt.instance<UserDataSource>().verifyPasscode(_pin.trim());
@@ -99,12 +108,12 @@ class _ElevatedPinDialogState extends State<_ElevatedPinDialog> {
         return;
       }
       Navigator.pop(context, user);
-    } catch (_) {
+    } catch (e) {
       if (!mounted) return;
       setState(() {
         _verifying = false;
         _pin = '';
-        _error = 'Could not verify. Please try again.';
+        _techError = AppError.from(e);
       });
     }
   }
@@ -114,6 +123,7 @@ class _ElevatedPinDialogState extends State<_ElevatedPinDialog> {
     final title = widget.actionName.isEmpty ? 'Manager approval' : widget.actionName;
     return AlertDialog(
       backgroundColor: _bg,
+      scrollable: true,
       title: Text(title, style: const TextStyle(color: Colors.white)),
       content: SizedBox(
         width: 300,
@@ -128,6 +138,19 @@ class _ElevatedPinDialogState extends State<_ElevatedPinDialog> {
             const SizedBox(height: 20),
             _PinDots(length: _pin.length, hasError: _error != null),
             const SizedBox(height: 10),
+            if (_techError != null)
+              ErrorPanel(
+                layout: ErrorPanelLayout.compact,
+                dark: true,
+                audience: ErrorAudience.staff,
+                title: "Couldn't verify the PIN",
+                error: _techError!,
+                onRetry: () {
+                  setState(() => _pin = _lastPin);
+                  _submit();
+                },
+              )
+            else
             SizedBox(
               height: 20,
               child: _error != null

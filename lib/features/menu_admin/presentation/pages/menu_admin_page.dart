@@ -1,7 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
+import '../../../../core/errors/app_error.dart';
 import '../../../../core/router/staff_routes.dart';
+import '../../../../core/widgets/error_panel.dart';
 import '../../../../core/widgets/item_network_image.dart';
 import '../../../menu/data/models/category_model.dart';
 import '../../../menu/data/models/department_model.dart';
@@ -1130,28 +1132,14 @@ class _ErrorView extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Center(
-      child: Padding(
-        padding: const EdgeInsets.all(24),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            const Icon(Icons.error_outline, color: Colors.redAccent, size: 40),
-            const SizedBox(height: 12),
-            Text(
-              'Could not load the menu.\n$message',
-              textAlign: TextAlign.center,
-              style: const TextStyle(color: Colors.white70),
-            ),
-            const SizedBox(height: 16),
-            ElevatedButton(
-              style: ElevatedButton.styleFrom(
-                backgroundColor: const Color(0xfff25125),
-                foregroundColor: Colors.white,
-              ),
-              onPressed: onRetry,
-              child: const Text('Retry'),
-            ),
-          ],
+      child: SingleChildScrollView(
+        child: ErrorPanel(
+          dark: true,
+          audience: ErrorAudience.staff,
+          title: "Couldn't load the menu list",
+          error: AppError.from(message),
+          onRetry: onRetry,
+          forceRetry: true,
         ),
       ),
     );

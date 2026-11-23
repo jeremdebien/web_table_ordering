@@ -3,7 +3,9 @@ import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:get_it/get_it.dart';
 import 'package:go_router/go_router.dart';
+import '../../../../core/errors/app_error.dart';
 import '../../../../core/router/staff_routes.dart';
+import '../../../../core/widgets/error_panel.dart';
 import '../../../orders/data/datasources/orders_data_source.dart';
 import '../../../table/data/models/ground_model.dart';
 import '../../../table/data/models/layout_item_model.dart';
@@ -67,12 +69,24 @@ class _ClearOrdersPageState extends State<ClearOrdersPage> {
           curr is ClearOrdersLoaded && curr.clearError != null,
       listener: (context, state) {
         if (state is ClearOrdersLoaded && state.clearError != null) {
+          // The order may have changed on the POS meanwhile, so the fix is a
+          // refresh of the floor plan rather than repeating the same write.
+          final error = AppError.from(state.clearError);
           ScaffoldMessenger.of(context)
             ..hideCurrentSnackBar()
             ..showSnackBar(
               SnackBar(
-                backgroundColor: Colors.redAccent,
-                content: Text('Could not update the order: ${state.clearError}'),
+                backgroundColor: const Color(0xFFB3261E),
+                behavior: SnackBarBehavior.floating,
+                duration: const Duration(seconds: 8),
+                content: Text(
+                  "Couldn't update the order. ${error.staffCause} (${error.code})",
+                ),
+                action: SnackBarAction(
+                  label: 'REFRESH',
+                  textColor: Colors.white,
+                  onPressed: () => context.read<ClearOrdersBloc>().add(const LoadTables()),
+                ),
               ),
             );
         }
@@ -318,7 +332,8 @@ class _ClearOrdersPageState extends State<ClearOrdersPage> {
             ? 'Order summary sent to $queued printer${queued == 1 ? '' : 's'}.'
             : 'Order summary slip is not set up (POS Device Settings → Order Slips).';
       } catch (e) {
-        message = 'Could not print the order summary: $e';
+        final error = AppError.from(e);
+        message = "Couldn't print the order summary. ${error.staffCause} (${error.code})";
       }
       messenger
         ..hideCurrentSnackBar()
@@ -924,28 +939,14 @@ class _ErrorView extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Center(
-      child: Padding(
-        padding: const EdgeInsets.all(24),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            const Icon(Icons.error_outline, color: Colors.redAccent, size: 40),
-            const SizedBox(height: 12),
-            Text(
-              'Could not load tables.\n$message',
-              textAlign: TextAlign.center,
-              style: const TextStyle(color: Colors.white70),
-            ),
-            const SizedBox(height: 16),
-            ElevatedButton(
-              style: ElevatedButton.styleFrom(
-                backgroundColor: const Color(0xfff25125),
-                foregroundColor: Colors.white,
-              ),
-              onPressed: onRetry,
-              child: const Text('Retry'),
-            ),
-          ],
+      child: SingleChildScrollView(
+        child: ErrorPanel(
+          dark: true,
+          audience: ErrorAudience.staff,
+          title: "Couldn't load the floor plan",
+          error: AppError.from(message),
+          onRetry: onRetry,
+          forceRetry: true,
         ),
       ),
     );

@@ -113,20 +113,28 @@ class _OrderPlacedScreen extends StatelessWidget {
 
   const _OrderPlacedScreen({required this.result, required this.onDone});
 
+  static const _gold = Color(0xFFC5A880);
+
+  /// Shown to every kiosk order. A constant for now; move it to `app_config`
+  /// if stores need different times.
+  static const _servingTime = '15–20 mins';
+
   @override
   Widget build(BuildContext context) {
+    // Most to least important: confirmation → table → wait time → thanks →
+    // how to leave this screen.
     return Material(
       color: const Color(0xFF121212),
       child: InkWell(
         onTap: onDone,
-        child: Center(
+        child: SafeArea(
           child: Padding(
-            padding: const EdgeInsets.all(32),
+            padding: const EdgeInsets.fromLTRB(32, 32, 32, 24),
             child: Column(
-              mainAxisSize: MainAxisSize.min,
               children: [
-                const Icon(Icons.check_circle_rounded, color: Color(0xFFC5A880), size: 96),
-                const SizedBox(height: 24),
+                const Spacer(),
+                const Icon(Icons.check_circle_rounded, color: _gold, size: 96),
+                const SizedBox(height: 20),
                 const Text(
                   'Order Sent!',
                   style: TextStyle(
@@ -136,18 +144,40 @@ class _OrderPlacedScreen extends StatelessWidget {
                     fontFamily: 'PTSerif',
                   ),
                 ),
-                const SizedBox(height: 12),
-                Text(
-                  'Thank you, ${result.customerName}.\n'
-                  'Your order is on its way to table ${result.tableName}.',
-                  textAlign: TextAlign.center,
-                  style: TextStyle(
-                    color: Colors.white.withValues(alpha: 0.8),
-                    fontSize: 16,
-                    height: 1.5,
+                const SizedBox(height: 24),
+                Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 22, vertical: 10),
+                  decoration: BoxDecoration(
+                    borderRadius: BorderRadius.circular(40),
+                    border: Border.all(color: _gold, width: 1.5),
+                  ),
+                  child: Text(
+                    'Table ${result.tableName}',
+                    style: const TextStyle(color: Colors.white, fontSize: 22, fontWeight: FontWeight.bold),
                   ),
                 ),
-                const SizedBox(height: 32),
+                const SizedBox(height: 16),
+                const Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Icon(Icons.schedule_rounded, color: _gold, size: 20),
+                    SizedBox(width: 8),
+                    Flexible(
+                      child: Text(
+                        'Will be served in $_servingTime',
+                        textAlign: TextAlign.center,
+                        style: TextStyle(color: _gold, fontSize: 18, fontWeight: FontWeight.w600),
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 12),
+                Text(
+                  'Thank you, ${result.customerName}.',
+                  textAlign: TextAlign.center,
+                  style: TextStyle(color: Colors.white.withValues(alpha: 0.7), fontSize: 15),
+                ),
+                const Spacer(),
                 Text(
                   'Tap anywhere to start a new order',
                   style: TextStyle(color: Colors.white.withValues(alpha: 0.4), fontSize: 13),

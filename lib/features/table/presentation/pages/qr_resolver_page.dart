@@ -2,6 +2,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
 import '../../../../core/config/brand_config.dart';
+import '../../../../core/errors/app_error.dart';
+import '../../../../core/widgets/error_panel.dart';
 import '../../../../core/utils/splash_dismisser.dart';
 import '../bloc/table_bloc.dart';
 
@@ -28,6 +30,14 @@ class QrResolverPage extends StatefulWidget {
 
 class _QrResolverPageState extends State<QrResolverPage> {
   bool _navigated = false;
+
+  /// Set when the lookup fails; the page then shows why instead of a bare 404.
+  AppError? _error;
+
+  void _resolve() {
+    setState(() => _error = null);
+    context.read<TableBloc>().add(GetTableByName(widget.tableName.trim()));
+  }
 
   @override
   void initState() {
@@ -72,11 +82,22 @@ class _QrResolverPageState extends State<QrResolverPage> {
               _fail();
             }
           } else if (state is TableError) {
-            _fail();
+            // Network / server trouble is retryable; an unknown table name is not.
+            final error = AppError.from(state.message);
+            setState(() => _error = error.kind == AppErrorKind.notFound ? const AppError.tableNotFound() : error);
           }
         },
         child: Scaffold(
-          body: Stack(
+          body: _error != null
+              ? ErrorPanel(
+                  layout: ErrorPanelLayout.fullScreen,
+                  showLogo: true,
+                  icon: _error!.kind == AppErrorKind.notFound ? Icons.qr_code_2_rounded : null,
+                  title: _error!.kind == AppErrorKind.notFound ? 'QR code not recognised' : "Couldn't find your table",
+                  error: _error!,
+                  onRetry: _resolve,
+                )
+              : Stack(
             children: [
               Container(
                 decoration: BoxDecoration(

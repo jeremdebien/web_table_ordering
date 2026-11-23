@@ -7,6 +7,7 @@ import 'features/menu/presentation/bloc/menu_bloc.dart';
 import 'features/table/presentation/bloc/table_bloc.dart';
 import 'features/orders/presentation/bloc/cart_bloc.dart';
 import 'features/auth/presentation/bloc/auth_bloc.dart';
+import 'core/widgets/connection_banner.dart';
 import 'core/config/brand_config.dart';
 import 'core/di/injection_container.dart' as di;
 import 'core/services/reload_signal_service.dart';
@@ -59,6 +60,7 @@ class _MyAppState extends State<MyApp> {
         debugShowCheckedModeBanner: false,
         title: BrandConfig.current.displayName,
         routerConfig: widget.router,
+        builder: (context, child) => ConnectionBanner(child: child ?? const SizedBox.shrink()),
         theme: ThemeData(
           // Dark default so the brief gap between the HTML splash and the first
           // painted page (background images / bloc data still loading) is

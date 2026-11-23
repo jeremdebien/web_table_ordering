@@ -120,6 +120,19 @@
       0%       { transform: translateX(-120%); }
       55%,100% { transform: translateX(120%); }
     }
+    /* Load-failure fallback (G11): replaces the spinner when the app hasn't
+       started after the safety timeout, or its bootstrap script failed. */
+    #splash .splash-fail { display: none; max-width: 340px; padding: 0 24px; text-align: center; color: #fff; }
+    #splash.splash--failed .splash-spinner,
+    #splash.splash--failed .splash-text { display: none; }
+    #splash.splash--failed .splash-fail { display: block; }
+    #splash .splash-fail h1 { font-size: 20px; margin: 0 0 8px; }
+    #splash .splash-fail p { font-size: 14px; line-height: 1.45; color: rgba(255,255,255,.72); margin: 0 0 14px; }
+    #splash .splash-fail ol { text-align: left; font-size: 13.5px; line-height: 1.5; color: rgba(255,255,255,.72);
+      background: rgba(255,255,255,.06); border-radius: 14px; padding: 12px 14px 12px 34px; margin: 0 0 18px; }
+    #splash .splash-fail button { width: 100%; padding: 14px; border: 0; border-radius: 12px; background: #fff;
+      color: #000; font-size: 15px; font-weight: bold; cursor: pointer; }
+    #splash .splash-fail small { display: block; margin-top: 14px; font-size: 11.5px; color: rgba(255,255,255,.38); }
     @media (prefers-reduced-motion: reduce) {
       #splash .splash-logo-wrap { animation: none; opacity: 1; }
       #splash .splash-logo-wrap::after { animation: none; opacity: 0; }
@@ -134,6 +147,17 @@
     </div>
     <div class="splash-spinner"></div>
     <div class="splash-text" id="splash-text">Preparing your experience&hellip;</div>
+    <div class="splash-fail" id="splash-fail">
+      <h1 id="splash-fail-title">Taking longer than usual</h1>
+      <p>The ordering page couldn’t finish loading. The Wi-Fi may be weak, or the page needs a fresh reload.</p>
+      <ol>
+        <li>Make sure you’re on the store Wi-Fi, with mobile data and VPN off.</li>
+        <li>Tap Reload.</li>
+        <li>Still stuck? Please ask our staff.</li>
+      </ol>
+      <button type="button" onclick="location.reload()">Reload</button>
+      <small id="splash-fail-code">Error code: WEB-01</small>
+    </div>
   </div>
 
   <script>
@@ -180,9 +204,25 @@
       // where CSS transitionend may not fire.
       window.setTimeout(cleanup, 450);
     };
-    // Safety fallback: never leave the splash up longer than 12s if an early
-    // network or init error prevents the Dart side from firing removeSplash().
-    window.setTimeout(function () { window.removeSplash(); }, 12000);
+    // Show the load-failure panel on the splash instead of a spinner forever.
+    // A later removeSplash() from Dart (slow but successful load) still clears it.
+    window.showLoadFailure = function (title, code) {
+      if (window.__splashMsgTimer) window.clearInterval(window.__splashMsgTimer);
+      var s = document.getElementById('splash');
+      if (!s || s.dataset.removing === '1') return;
+      if (title) document.getElementById('splash-fail-title').textContent = title;
+      if (code) document.getElementById('splash-fail-code').textContent = 'Error code: ' + code;
+      s.classList.add('splash--failed');
+      s.setAttribute('role', 'alert');
+    };
+    // Safety fallback after 12s: if Flutter is already on screen, a page just
+    // didn't dismiss the splash, so lift it (the old behaviour). If Flutter
+    // never started, the app failed to load: say so, with a Reload button.
+    window.setTimeout(function () {
+      var started = document.querySelector('flutter-view, flt-glass-pane');
+      if (started) window.removeSplash();
+      else window.showLoadFailure();
+    }, 12000);
   </script>
 
   <script>
@@ -210,6 +250,7 @@
   </script>
 
   <!-- ?v= is stamped with a per-client build id by scripts/build-web-offline.ps1 -->
-  <script src="flutter_bootstrap.js?v=__BUILD_ID__" async></script>
+  <script src="flutter_bootstrap.js?v=__BUILD_ID__" async
+          onerror="window.showLoadFailure && window.showLoadFailure('Couldn’t load the app', 'WEB-02')"></script>
 </body>
 </html>

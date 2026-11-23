@@ -33,8 +33,12 @@ class AuthAuthenticated extends AuthState {
 class AuthFailure extends AuthState {
   final String message;
 
-  const AuthFailure(this.message);
+  /// The underlying error when sign-in failed for a technical reason (network,
+  /// server). Null for a wrong PIN.
+  final String? error;
+
+  const AuthFailure(this.message, {this.error});
 
   @override
-  List<Object?> get props => [message];
+  List<Object?> get props => [message, error];
 }

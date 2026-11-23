@@ -8,6 +8,8 @@ import 'package:web_table_ordering/features/orders/presentation/bloc/cart_bloc.d
 import 'package:web_table_ordering/features/table/presentation/bloc/table_bloc.dart';
 import '../../../../core/config/brand_config.dart';
 import '../../../../core/di/injection_container.dart';
+import '../../../../core/errors/app_error.dart';
+import '../../../../core/widgets/error_panel.dart';
 import '../../../../core/router/staff_routes.dart';
 import '../../../../core/utils/splash_dismisser.dart';
 import '../../../auth/presentation/bloc/auth_bloc.dart';
@@ -216,45 +218,22 @@ class _MenuPageState extends State<MenuPage> {
                     // (app_config 'allow_order_when_billed').
                     if (cartState.paymentStatus == 1 && !cartState.allowOrderWhenBilled) {
                       return Center(
-                        child: Padding(
-                          padding: const EdgeInsets.all(20.0),
-                          child: Column(
-                            mainAxisAlignment: MainAxisAlignment.center,
-                            children: [
-                              const Icon(
-                                Icons.receipt_long,
-                                size: 80,
-                                color: Colors.black,
-                              ),
-                              const SizedBox(height: 20),
-                              const Text(
-                                "You can't order since you request for a bill.",
-                                textAlign: TextAlign.center,
-                                style: TextStyle(
-                                  fontSize: 18,
-                                  fontWeight: FontWeight.bold,
-                                ),
-                              ),
-                              const SizedBox(height: 20),
-                              ElevatedButton(
-                                style: ElevatedButton.styleFrom(
-                                  backgroundColor: Colors.black,
-                                  foregroundColor: Colors.white,
-                                  shape: RoundedRectangleBorder(
-                                    borderRadius: BorderRadius.circular(10),
-                                  ),
-                                ),
-                                onPressed: () {
-                                  final tableState = context.read<TableBloc>().state;
-                                  if (tableState is TableLoaded) {
-                                    context.read<CartBloc>().add(
-                                      EnableOrdering(tableState.table.tableId),
-                                    );
-                                  }
-                                },
-                                child: const Text('Enable ordering again?'),
-                              ),
-                            ],
+                        child: SingleChildScrollView(
+                          child: ErrorPanel(
+                            tone: ErrorTone.info,
+                            icon: Icons.receipt_long_rounded,
+                            title: 'Bill requested',
+                            error: const AppError.billRequested(),
+                            actionLabel: 'Order more',
+                            actionIcon: Icons.add_shopping_cart_rounded,
+                            onAction: () {
+                              final tableState = context.read<TableBloc>().state;
+                              if (tableState is TableLoaded) {
+                                context.read<CartBloc>().add(
+                                  EnableOrdering(tableState.table.tableId),
+                                );
+                              }
+                            },
                           ),
                         ),
                       );
@@ -301,36 +280,12 @@ class _MenuPageState extends State<MenuPage> {
                         }
                         if (state is MenuError) {
                           return Center(
-                            child: Padding(
-                              padding: const EdgeInsets.all(24),
-                              child: Column(
-                                mainAxisSize: MainAxisSize.min,
-                                children: [
-                                  const Icon(Icons.wifi_off_rounded, size: 48, color: Colors.black54),
-                                  const SizedBox(height: 12),
-                                  const Text(
-                                    'Could not load the menu.',
-                                    textAlign: TextAlign.center,
-                                    style: TextStyle(fontSize: 17, fontWeight: FontWeight.bold),
-                                  ),
-                                  const SizedBox(height: 6),
-                                  const Text(
-                                    'Please check that you are connected to the store Wi-Fi (with Mobile Data / VPN turned off) and try again.',
-                                    textAlign: TextAlign.center,
-                                    style: TextStyle(fontSize: 13.5, color: Colors.black54),
-                                  ),
-                                  const SizedBox(height: 16),
-                                  ElevatedButton.icon(
-                                    style: ElevatedButton.styleFrom(
-                                      backgroundColor: const Color(0xFF1A1A1A),
-                                      foregroundColor: Colors.white,
-                                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-                                    ),
-                                    onPressed: () => context.read<MenuBloc>().add(LoadMenu()),
-                                    icon: const Icon(Icons.refresh, size: 18),
-                                    label: const Text('Retry'),
-                                  ),
-                                ],
+                            child: SingleChildScrollView(
+                              child: ErrorPanel(
+                                title: "Couldn't load the menu",
+                                error: AppError.from(state.message),
+                                onRetry: () => context.read<MenuBloc>().add(LoadMenu()),
+                                forceRetry: true,
                               ),
                             ),
                           );
@@ -344,25 +299,16 @@ class _MenuPageState extends State<MenuPage> {
                             behavior: HitTestBehavior.opaque,
                             onLongPress: widget.kiosk ? () => context.push('/staff') : null,
                             child: Center(
-                            child: Padding(
-                              padding: const EdgeInsets.all(20),
-                              child: Column(
-                                mainAxisSize: MainAxisSize.min,
-                                children: [
-                                  const Text(
-                                    'The menu is not available right now.',
-                                    textAlign: TextAlign.center,
-                                    style: TextStyle(fontSize: 16, color: Colors.grey),
-                                  ),
-                                  const SizedBox(height: 12),
-                                  TextButton(
-                                    onPressed: () => context.read<MenuBloc>().add(LoadMenu()),
-                                    child: const Text('Retry'),
-                                  ),
-                                ],
+                              child: SingleChildScrollView(
+                                child: ErrorPanel(
+                                  tone: ErrorTone.info,
+                                  icon: Icons.restaurant_menu_rounded,
+                                  title: 'The menu is not available right now',
+                                  error: const AppError.emptyMenu(),
+                                  onRetry: () => context.read<MenuBloc>().add(LoadMenu()),
+                                ),
                               ),
                             ),
-                          ),
                           );
                         }
                         if (state is MenuLoaded) {

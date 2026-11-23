@@ -8,6 +8,15 @@ import '../../../menu/presentation/bloc/menu_bloc.dart';
 import '../../../kiosk/presentation/widgets/kiosk_checkout_dialog.dart';
 import 'cart_item_tile.dart';
 import '../../data/datasources/orders_data_source.dart';
+import '../../../../core/errors/app_error.dart';
+import '../../../../core/widgets/error_panel.dart';
+
+/// Maps a failed send's message to what the guest should see.
+AppError submitErrorFor(String? message) {
+  if (message == SplitTableException.friendlyMessage) return const AppError.splitTable();
+  if (message == CartBloc.unavailableItemsMessage) return const AppError.itemsUnavailable();
+  return AppError.from(message);
+}
 
 enum CartFilter {
   all,
@@ -32,6 +41,10 @@ class _CartSummaryState extends State<CartSummary> {
   bool _isBreakdownExpanded = false;
   CartFilter _selectedFilter = CartFilter.all;
 
+  /// Set when the guest taps "Send"; a failure after that shows [_sendError].
+  bool _sendInFlight = false;
+  AppError? _sendError;
+
   @override
   Widget build(BuildContext context) {
     return BlocConsumer<CartBloc, CartState>(
@@ -40,6 +53,8 @@ class _CartSummaryState extends State<CartSummary> {
       listener: (context, state) {
         if (state.status == CartStatus.submitted) {
           debugPrint('Order submitted successfully!');
+          _sendInFlight = false;
+          _sendError = null;
           ScaffoldMessenger.of(context).showSnackBar(
             const SnackBar(
               content: Text('Order submitted successfully!'),
@@ -59,25 +74,15 @@ class _CartSummaryState extends State<CartSummary> {
             router.go('/qr-expired?reason=expired');
             return;
           }
-          // A split-table block is an expected, guest-facing condition — show its
-          // message verbatim rather than dressing it as a generic failure.
-          // Likewise for items the POS made unavailable since they were added.
-          final isGuestFacing =
-              state.errorMessage == SplitTableException.friendlyMessage ||
-              state.errorMessage == CartBloc.unavailableItemsMessage;
-          ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(
-              content: Text(
-                isGuestFacing
-                    ? state.errorMessage!
-                    : 'Failed to submit order: ${state.errorMessage}',
-              ),
-              backgroundColor: isGuestFacing
-                  ? Colors.orange.shade800
-                  : Colors.red.shade700,
-              behavior: SnackBarBehavior.floating,
-            ),
-          );
+          // Show the failure inside the sheet: a page-level SnackBar would be
+          // drawn behind this modal sheet, where the guest can't see it. Only
+          // for a send the guest just tapped, not background order reloads.
+          if (_sendInFlight) {
+            setState(() {
+              _sendInFlight = false;
+              _sendError = submitErrorFor(state.errorMessage);
+            });
+          }
         }
       },
       builder: (context, state) {
@@ -375,6 +380,11 @@ class _CartSummaryState extends State<CartSummary> {
               ),
 
               const SizedBox(height: 16),
+
+              if (_sendError != null && state.newOrders.isNotEmpty) ...[
+                _buildSendError(context, state, _sendError!),
+                const SizedBox(height: 12),
+              ],
 
               // Bottom Action Button
               _buildBottomActionButton(context, state),
@@ -745,9 +755,61 @@ class _CartSummaryState extends State<CartSummary> {
     }
   }
 
+  /// Inline error above the Send button (G4 split, G5 failed, G6 unavailable).
+  Widget _buildSendError(BuildContext context, CartState state, AppError error) {
+    final cart = context.read<CartBloc>();
+    if (error.code == const AppError.itemsUnavailable().code) {
+      return ErrorPanel(
+        layout: ErrorPanelLayout.compact,
+        icon: Icons.remove_shopping_cart_outlined,
+        title: 'Some items are no longer available',
+        error: error,
+        actionLabel: 'Remove unavailable items',
+        actionIcon: Icons.delete_outline_rounded,
+        onAction: () {
+          for (final line in state.items.where(state.isUnavailable).toList()) {
+            cart.add(RemoveFromCart(line));
+          }
+          setState(() => _sendError = null);
+        },
+      );
+    }
+    if (error.code == const AppError.splitTable().code) {
+      return ErrorPanel(
+        layout: ErrorPanelLayout.compact,
+        tone: ErrorTone.info,
+        icon: Icons.call_split_rounded,
+        title: 'Please ask our staff to add your order',
+        error: error,
+      );
+    }
+    // A lost connection means nothing came back, so sending again is the fix.
+    // A server error may have saved the order anyway: refresh first so the
+    // guest sees what reached the kitchen before sending again.
+    return ErrorPanel(
+      layout: ErrorPanelLayout.compact,
+      title: "Your order wasn't sent",
+      error: error,
+      onRetry: error.isNoResponse ? () => _submitOrderDirectly(context) : null,
+      actionLabel: error.isNoResponse ? null : 'Refresh order',
+      actionIcon: Icons.sync_rounded,
+      onAction: error.isNoResponse
+          ? null
+          : () {
+              final tableState = context.read<TableBloc>().state;
+              if (tableState is TableLoaded) cart.add(LoadActiveOrder(tableState.table.tableId));
+              setState(() => _sendError = null);
+            },
+    );
+  }
+
   void _submitOrderDirectly(BuildContext context) {
     final tableState = context.read<TableBloc>().state;
     if (tableState is TableLoaded) {
+      setState(() {
+        _sendInFlight = true;
+        _sendError = null;
+      });
       context.read<CartBloc>().add(
         SubmitOrder(
           tableId: tableState.table.tableId,

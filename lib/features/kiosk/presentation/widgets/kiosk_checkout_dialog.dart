@@ -1,7 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import '../../../../core/di/injection_container.dart';
-import '../../../orders/data/datasources/orders_data_source.dart';
+import '../../../../core/errors/app_error.dart';
+import '../../../../core/widgets/error_panel.dart';
+import '../../../orders/presentation/widgets/cart_summary.dart' show submitErrorFor;
 import '../../../orders/presentation/bloc/cart_bloc.dart';
 import '../../../table/data/datasources/table_data_source.dart';
 
@@ -40,7 +42,8 @@ class _KioskCheckoutDialogState extends State<_KioskCheckoutDialog> {
   final _tableController = TextEditingController();
   final _nameController = TextEditingController();
   bool _submitting = false;
-  String? _error;
+  AppError? _error;
+  String _errorTitle = '';
 
   @override
   void dispose() {
@@ -82,22 +85,63 @@ class _KioskCheckoutDialogState extends State<_KioskCheckoutDialog> {
           customerName: customerName,
         ));
       } else {
+        final error = submitErrorFor(state.errorMessage);
         setState(() {
           _submitting = false;
-          _error = state.errorMessage == SplitTableException.friendlyMessage ||
-                  state.errorMessage == CartBloc.unavailableItemsMessage
-              ? state.errorMessage
-              : 'Failed to place order: ${state.errorMessage}';
+          _error = error;
+          _errorTitle = switch (error.code) {
+            'ORD-01' => 'Please ask our staff to add your order',
+            'ORD-02' => 'Some items are no longer available',
+            _ => "Your order wasn't sent",
+          };
         });
       }
-    } catch (_) {
-      // getTableByName throws when no table matches.
+    } catch (e) {
+      // getTableByName throws for an unknown table, but also when the POS
+      // server can't be reached; only the first is the guest's typo.
       if (!mounted) return;
+      final error = AppError.from(e);
       setState(() {
         _submitting = false;
-        _error = 'Table "$tableInput" not found. Please check the table name.';
+        if (error.kind == AppErrorKind.notFound) {
+          _errorTitle = 'Table "$tableInput" not found';
+          _error = const AppError(
+            kind: AppErrorKind.notFound,
+            code: 'TBL-02',
+            guestCause: "We couldn't find a table with that name.",
+            staffCause: "No table with that name exists in the POS.",
+            guestSteps: ['Check the table name on your table stand, then try again.', 'Not sure? Please ask our staff.'],
+            staffSteps: ['Check the table name in the POS.'],
+            retryable: false,
+          );
+        } else {
+          _errorTitle = "Couldn't reach the ordering system";
+          _error = error;
+        }
       });
     }
+  }
+
+  /// Guest-facing problems (typo, split, unavailable) talk to the customer;
+  /// connection or server problems need staff, so they show staff steps.
+  ErrorAudience get _errorAudience =>
+      _error!.kind == AppErrorKind.domain || _error!.kind == AppErrorKind.notFound
+          ? ErrorAudience.guest
+          : ErrorAudience.staff;
+
+  void _removeUnavailable() {
+    final bloc = context.read<CartBloc>();
+    final state = bloc.state;
+    for (final line in state.items.where(state.isUnavailable).toList()) {
+      bloc.add(RemoveFromCart(line));
+    }
+    // Nothing left to send: close so the guest can pick something else.
+    final remaining = state.newOrders.where((l) => !state.isUnavailable(l));
+    if (remaining.isEmpty) {
+      Navigator.of(context).pop();
+      return;
+    }
+    setState(() => _error = null);
   }
 
   InputDecoration _decoration(String label, String hint) {
@@ -183,9 +227,22 @@ class _KioskCheckoutDialogState extends State<_KioskCheckoutDialog> {
                 ),
                 if (_error != null) ...[
                   const SizedBox(height: 14),
-                  Text(
-                    _error!,
-                    style: const TextStyle(color: Colors.redAccent, fontSize: 13),
+                  ErrorPanel(
+                    layout: ErrorPanelLayout.compact,
+                    dark: true,
+                    audience: _errorAudience,
+                    tone: _error!.code == 'ORD-01' ? ErrorTone.info : ErrorTone.error,
+                    icon: switch (_error!.code) {
+                      'ORD-01' => Icons.call_split_rounded,
+                      'ORD-02' => Icons.remove_shopping_cart_outlined,
+                      'TBL-02' => Icons.table_restaurant_outlined,
+                      _ => ErrorPanel.iconFor(_error!.kind),
+                    },
+                    title: _errorTitle,
+                    error: _error!,
+                    actionLabel: _error!.code == 'ORD-02' ? 'Remove unavailable items' : null,
+                    actionIcon: Icons.delete_outline_rounded,
+                    onAction: _error!.code == 'ORD-02' ? _removeUnavailable : null,
                   ),
                 ],
                 const SizedBox(height: 24),

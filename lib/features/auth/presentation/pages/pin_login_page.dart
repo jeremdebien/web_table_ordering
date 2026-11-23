@@ -2,6 +2,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import '../../../../core/config/brand_config.dart';
+import '../../../../core/errors/app_error.dart';
+import '../../../../core/widgets/error_panel.dart';
 import '../bloc/auth_bloc.dart';
 
 /// Staff PIN login shown at `/` when there is no session (local mode).
@@ -29,9 +31,14 @@ class _PinLoginPageState extends State<PinLoginPage> {
     setState(() => _pin = _pin.substring(0, _pin.length - 1));
   }
 
+  /// Kept so "Try again" after a connection failure doesn't need the PIN
+  /// typed again (the field is cleared after every failed attempt).
+  String _lastPin = '';
+
   void _submit() {
     if (_pin.isEmpty) return;
     FocusScope.of(context).unfocus();
+    _lastPin = _pin;
     context.read<AuthBloc>().add(AuthLoginRequested(_pin));
   }
 
@@ -74,6 +81,11 @@ class _PinLoginPageState extends State<PinLoginPage> {
                       builder: (context, state) {
                         final isLoading = state is AuthAuthenticating;
                         final error = state is AuthFailure ? state.message : null;
+                        // A technical failure (not a wrong PIN) gets the full
+                        // panel with cause, steps and retry.
+                        final techError = state is AuthFailure && state.error != null
+                            ? AppError.from(state.error)
+                            : null;
                         return Column(
                           mainAxisSize: MainAxisSize.min,
                           children: [
@@ -109,11 +121,26 @@ class _PinLoginPageState extends State<PinLoginPage> {
                             const SizedBox(height: 28),
                             _PinDots(length: _pin.length, hasError: error != null),
                             const SizedBox(height: 12),
+                            if (techError != null)
+                              Padding(
+                                padding: const EdgeInsets.only(bottom: 4),
+                                child: ErrorPanel(
+                                  layout: ErrorPanelLayout.compact,
+                                  dark: true,
+                                  audience: ErrorAudience.staff,
+                                  title: "Couldn't sign in",
+                                  error: techError,
+                                  onRetry: _lastPin.isEmpty
+                                      ? null
+                                      : () => context.read<AuthBloc>().add(AuthLoginRequested(_lastPin)),
+                                ),
+                              )
+                            else
                             SizedBox(
                               height: 20,
                               child: error != null
                                   ? Text(
-                                      error,
+                                      error == 'Invalid PIN' ? 'Incorrect PIN. Please try again.' : error,
                                       style: const TextStyle(
                                         color: Colors.redAccent,
                                         fontSize: 13,

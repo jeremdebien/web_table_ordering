@@ -47,7 +47,7 @@ class AuthBloc extends Bloc<AuthEvent, AuthState> {
     } catch (e, st) {
       debugPrint('[auth] login failed: $e');
       debugPrintStack(stackTrace: st, label: '[auth] login');
-      emit(const AuthFailure('Could not sign in. Please try again.'));
+      emit(AuthFailure('Could not sign in. Please try again.', error: e.toString()));
     }
   }
 

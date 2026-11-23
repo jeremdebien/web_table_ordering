@@ -3,7 +3,9 @@ import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
 import 'package:get_it/get_it.dart';
+import '../../../../core/errors/app_error.dart';
 import '../../../../core/services/reload_signal_service.dart';
+import '../../../../core/widgets/error_panel.dart';
 import '../../../table/presentation/bloc/table_bloc.dart';
 import '../../../auth/presentation/bloc/auth_bloc.dart';
 import '../../../auth/presentation/access_guard.dart';
@@ -124,7 +126,9 @@ class _StaffHomePageState extends State<StaffHomePage> {
       );
     } catch (e) {
       messenger?.showSnackBar(
-        SnackBar(content: Text('Could not send reload signal: $e')),
+        SnackBar(
+          content: Text("Couldn't send the reload signal. ${AppError.from(e).staffCause} (${AppError.from(e).code})"),
+        ),
       );
     }
   }
@@ -441,12 +445,22 @@ class _TableNameDialogState extends State<TableNameDialog> {
                   ),
                   if (state is TableError) ...[
                     const SizedBox(height: 12),
-                    Text(
-                      state.message.contains('Exception:')
-                          ? state.message.split('Exception:').last.trim()
-                          : 'Table not found. Check the name and try again.',
-                      style: const TextStyle(color: Colors.redAccent, fontSize: 12),
-                    ),
+                    // A typo is a plain message; anything else is a connection
+                    // or server problem and gets the full panel.
+                    if (AppError.from(state.message).kind == AppErrorKind.notFound)
+                      const Text(
+                        'Table not found. Check the name and try again.',
+                        style: TextStyle(color: Colors.redAccent, fontSize: 12),
+                      )
+                    else
+                      ErrorPanel(
+                        layout: ErrorPanelLayout.compact,
+                        dark: true,
+                        audience: ErrorAudience.staff,
+                        title: "Couldn't look up the table",
+                        error: AppError.from(state.message),
+                        onRetry: isLoading ? null : _submit,
+                      ),
                   ],
                   const SizedBox(height: 20),
                   Row(

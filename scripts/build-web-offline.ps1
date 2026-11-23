@@ -39,8 +39,7 @@ if ($normalized -match 'ramen|ibuki') {
         RequiredAssets = @(
             "assets/images/ramen_ibuki.jpg",
             "assets/images/ramen_ibuki_logo.jpg",
-            "assets/images/ramen_ibuki_menubg.jpg",
-            "assets/images/404.jpg"
+            "assets/images/ramen_ibuki_menubg.jpg"
         )
     }
 } elseif ($normalized -match 'ikoka') {
@@ -51,8 +50,7 @@ if ($normalized -match 'ramen|ibuki') {
         RequiredAssets = @(
             "assets/images/welcome_ikoka.png",
             "assets/images/ikoka_logo.png",
-            "assets/images/ikoka_header.png",
-            "assets/images/404.jpg"
+            "assets/images/ikoka_header.png"
         )
     }
 } else {
@@ -63,8 +61,7 @@ if ($normalized -match 'ramen|ibuki') {
         RequiredAssets = @(
             "assets/images/nyx.jpg",
             "assets/images/nyx_logo.jpg",
-            "assets/images/menubg_v3.jpeg",
-            "assets/images/404.jpg"
+            "assets/images/menubg_v3.jpeg"
         )
     }
 }
