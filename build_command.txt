@@ -1,13 +1,16 @@
 # ============================================================
 # Web Table Ordering (IIS) & Android -- Unified Single Branch
 # ============================================================
-# All 3 store designs live on this branch and are selected via -Client / BRAND:
+# All 4 store designs live on this branch and are selected via -Client / BRAND:
 #   - nyx          (reads .env.nyx)
 #   - ramen-ibuki  (reads .env.ramen-ibuki)
 #   - ikoka        (reads .env.ikoka)
+#   - a1-shabu     (reads .env.a1-shabu)
 #
 # Before building a store, verify its .env.<store> file has the store's
 # LOCAL_SUPABASE_URL, LOCAL_SUPABASE_ANON_KEY, and POS_CLIENT_ID.
+# NOTE: .env.a1-shabu is currently a placeholder copied from .env.nyx --
+#       replace those three values with the A1 store's before deploying.
 # ============================================================
 
 # ── 1. RECOMMENDED: Web Offline Build for IIS (per store) ───
@@ -18,7 +21,7 @@
 #   3. Runs `flutter clean` first so incremental builds never drop the
 #      `useLocalCanvasKit` flag (which would silently revert to Google's CDN).
 #   4. Stamps `build/web/index.html` and `build/web/manifest.json` with the
-#      store's splash logo (`nyx_logo.jpg` / `ramen_ibuki_logo.jpg` / `ikoka_logo.png`)
+#      store's splash logo (`nyx_logo.jpg` / `ramen_ibuki_logo.jpg` / `ikoka_logo.png` / `a1_shabu_logo.png`)
 #      and `<title>` without dirtying `web/index.html` in Git.
 #   5. Cache-busts `flutter_bootstrap.js?v=<build_id>` and `main.dart.js?v=<build_id>`
 #      so guest phones that visited another store on the same LAN IP (e.g. 192.168.0.20)
@@ -35,6 +38,9 @@ powershell -File scripts/build-web-offline.ps1 -Client ramen-ibuki
 # Ikoka
 powershell -File scripts/build-web-offline.ps1 -Client ikoka
 
+# A1 Shabu Shabu
+powershell -File scripts/build-web-offline.ps1 -Client a1-shabu
+
 # ── 2. Manual Web Build (raw Flutter CLI -- NOT recommended for IIS deploy) ──
 # Difference vs. Recommended script above:
 #   - Compiles the Dart code with the right store design (`BRAND`) and `.env.<store>`,
@@ -43,46 +49,54 @@ powershell -File scripts/build-web-offline.ps1 -Client ikoka
 #         cache-bust stamp, so phones may show another store's cached JS/UI).
 #       * Does NOT swap the HTML `#splash` logo or `<title>` in `build/web/index.html`
 #         (the initial loading screen will always show the default `nyx_logo.jpg`
-#         even when building `ramen-ibuki` or `ikoka`).
+#         even when building `ramen-ibuki`, `ikoka` or `a1-shabu`).
 #       * Does NOT run preflight asset checks or post-build CanvasKit/`web.config`
 #         verification.
 flutter build web --release --no-web-resources-cdn --dart-define-from-file=.env.nyx --pwa-strategy=none --dart-define=CLIENT_ID=nyx --dart-define=BRAND=nyx
 flutter build web --release --no-web-resources-cdn --dart-define-from-file=.env.ramen-ibuki --pwa-strategy=none --dart-define=CLIENT_ID=ramen-ibuki --dart-define=BRAND=ramen-ibuki
 flutter build web --release --no-web-resources-cdn --dart-define-from-file=.env.ikoka --pwa-strategy=none --dart-define=CLIENT_ID=ikoka --dart-define=BRAND=ikoka
+flutter build web --release --no-web-resources-cdn --dart-define-from-file=.env.a1-shabu --pwa-strategy=none --dart-define=CLIENT_ID=a1-shabu --dart-define=BRAND=a1-shabu
 
 # ── 3. Local Web / Desktop Run (explicit store design) ──────
 flutter run -d chrome --dart-define-from-file=.env.nyx --dart-define=BRAND=nyx
 flutter run -d chrome --dart-define-from-file=.env.ramen-ibuki --dart-define=BRAND=ramen-ibuki
 flutter run -d chrome --dart-define-from-file=.env.ikoka --dart-define=BRAND=ikoka
+flutter run -d chrome --dart-define-from-file=.env.a1-shabu --dart-define=BRAND=a1-shabu
 
 # ── 4. Android Kiosk (self-order) ───────────────────────────
 # Run on Windows desktop
 flutter run -d windows -t lib/main_kiosk.dart --dart-define-from-file=.env.nyx --dart-define=BRAND=nyx
 flutter run -d windows -t lib/main_kiosk.dart --dart-define-from-file=.env.ramen-ibuki --dart-define=BRAND=ramen-ibuki
 flutter run -d windows -t lib/main_kiosk.dart --dart-define-from-file=.env.ikoka --dart-define=BRAND=ikoka
+flutter run -d windows -t lib/main_kiosk.dart --dart-define-from-file=.env.a1-shabu --dart-define=BRAND=a1-shabu
 
 # Run on connected Android device
 flutter run -t lib/main_kiosk.dart --dart-define-from-file=.env.nyx --dart-define=BRAND=nyx
 flutter run -t lib/main_kiosk.dart --dart-define-from-file=.env.ramen-ibuki --dart-define=BRAND=ramen-ibuki
 flutter run -t lib/main_kiosk.dart --dart-define-from-file=.env.ikoka --dart-define=BRAND=ikoka
+flutter run -t lib/main_kiosk.dart --dart-define-from-file=.env.a1-shabu --dart-define=BRAND=a1-shabu
 
 # Build release APK
 flutter build apk --release -t lib/main_kiosk.dart --dart-define-from-file=.env.nyx --dart-define=BRAND=nyx
 flutter build apk --release -t lib/main_kiosk.dart --dart-define-from-file=.env.ramen-ibuki --dart-define=BRAND=ramen-ibuki
 flutter build apk --release -t lib/main_kiosk.dart --dart-define-from-file=.env.ikoka --dart-define=BRAND=ikoka
+flutter build apk --release -t lib/main_kiosk.dart --dart-define-from-file=.env.a1-shabu --dart-define=BRAND=a1-shabu
 
 # ── 5. Android Waiter App (staff ordering) ──────────────────
 # Run on Windows desktop
 flutter run -d windows -t lib/main_waiter.dart --dart-define-from-file=.env.nyx --dart-define=BRAND=nyx
 flutter run -d windows -t lib/main_waiter.dart --dart-define-from-file=.env.ramen-ibuki --dart-define=BRAND=ramen-ibuki
 flutter run -d windows -t lib/main_waiter.dart --dart-define-from-file=.env.ikoka --dart-define=BRAND=ikoka
+flutter run -d windows -t lib/main_waiter.dart --dart-define-from-file=.env.a1-shabu --dart-define=BRAND=a1-shabu
 
 # Run on connected Android device
 flutter run -t lib/main_waiter.dart --dart-define-from-file=.env.nyx --dart-define=BRAND=nyx
 flutter run -t lib/main_waiter.dart --dart-define-from-file=.env.ramen-ibuki --dart-define=BRAND=ramen-ibuki
 flutter run -t lib/main_waiter.dart --dart-define-from-file=.env.ikoka --dart-define=BRAND=ikoka
+flutter run -t lib/main_waiter.dart --dart-define-from-file=.env.a1-shabu --dart-define=BRAND=a1-shabu
 
 # Build release APK
 flutter build apk --release -t lib/main_waiter.dart --dart-define-from-file=.env.nyx --dart-define=BRAND=nyx
 flutter build apk --release -t lib/main_waiter.dart --dart-define-from-file=.env.ramen-ibuki --dart-define=BRAND=ramen-ibuki
 flutter build apk --release -t lib/main_waiter.dart --dart-define-from-file=.env.ikoka --dart-define=BRAND=ikoka
+flutter build apk --release -t lib/main_waiter.dart --dart-define-from-file=.env.a1-shabu --dart-define=BRAND=a1-shabu

@@ -94,7 +94,7 @@ class AppConfig {
   /// Branch filter — online mode only; the local DB is single-branch.
   static int get branchId => int.tryParse(_env('BRANCH_ID')) ?? 0;
 
-  /// Active store/brand key (`nyx`, `ramen-ibuki`, `ikoka`).
+  /// Active store/brand key (`nyx`, `ramen-ibuki`, `ikoka`, `a1-shabu`).
   /// Checks `BRAND` first, then `CLIENT_ID`, falling back to `nyx`.
   static String get clientId {
     final brand = _env('BRAND');

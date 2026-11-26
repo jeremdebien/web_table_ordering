@@ -6,6 +6,7 @@ enum BrandId {
   nyx,
   ramenIbuki,
   ikoka,
+  a1Shabu,
 }
 
 /// Single source of truth for per-store branding (assets, titles, taglines, and
@@ -88,7 +89,23 @@ class BrandConfig {
     pinDisabledButtonColor: Colors.white,
   );
 
-  /// Resolves a brand from a client/brand identifier (`nyx`, `ramen-ibuki`, `ikoka`).
+  /// A1 Premium Shabu-Shabu (Vikings group hot pot). Light, natural look to
+  /// match its green leaf logo and bright marble/wood interiors.
+  static const BrandConfig a1Shabu = BrandConfig(
+    id: BrandId.a1Shabu,
+    key: 'a1-shabu',
+    displayName: 'A1 Shabu Shabu',
+    welcomeTitle: 'Welcome to A1 Shabu Shabu',
+    tagline: 'Premium hot pot, simmered your way.',
+    backgroundAsset: 'assets/images/a1_shabu.jpg',
+    logoAsset: 'assets/images/a1_shabu_logo.png',
+    menuHeroAsset: 'assets/images/a1_shabu_menubg.jpg',
+    pinSignInButtonColor: Color(0xFF5B8C3A),
+    pinSignInTextColor: Colors.white,
+    pinDisabledButtonColor: Color(0xFF5B8C3A),
+  );
+
+  /// Resolves a brand from a client/brand identifier (`nyx`, `ramen-ibuki`, `ikoka`, `a1-shabu`).
   /// Company/branch aliases like `vikings` or `vikings-dev` map to [nyx].
   static BrandConfig fromKey(String rawKey) {
     final normalized = rawKey.trim().toLowerCase().replaceAll('_', '-');
@@ -97,6 +114,9 @@ class BrandConfig {
     }
     if (normalized.contains('ikoka')) {
       return ikoka;
+    }
+    if (normalized.contains('shabu') || normalized == 'a1') {
+      return a1Shabu;
     }
     return nyx;
   }

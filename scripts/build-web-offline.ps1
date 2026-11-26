@@ -1,5 +1,5 @@
 # Builds the web app for OFFLINE hosting (e.g. IIS) from a SINGLE unified branch
-# supporting all store designs: nyx, ramen-ibuki, and ikoka.
+# supporting all store designs: nyx, ramen-ibuki, ikoka, and a1-shabu.
 #
 # Output: build/web/  -- deploy this WHOLE folder.
 #
@@ -7,9 +7,10 @@
 #   powershell -ExecutionPolicy Bypass -File scripts/build-web-offline.ps1 -Client nyx
 #   powershell -ExecutionPolicy Bypass -File scripts/build-web-offline.ps1 -Client ramen-ibuki
 #   powershell -ExecutionPolicy Bypass -File scripts/build-web-offline.ps1 -Client ikoka
+#   powershell -ExecutionPolicy Bypass -File scripts/build-web-offline.ps1 -Client a1-shabu
 #
 # How per-store config & branding work:
-#   1. Resolves the store design (nyx | ramen-ibuki | ikoka) from -Client.
+#   1. Resolves the store design (nyx | ramen-ibuki | ikoka | a1-shabu) from -Client.
 #   2. Picks up .env.<client> (.env.nyx, .env.ramen-ibuki, .env.ikoka) if present
 #      (falling back to .env), syncs it to .env, and compiles it into main.dart.js.
 #   3. Injects --dart-define=CLIENT_ID=<brand> and --dart-define=BRAND=<brand> so
@@ -19,7 +20,7 @@
 #      build/web/manifest.json without dirtying web/index.html in Git.
 
 param(
-    # Store design to build: nyx | ramen-ibuki | ikoka (vikings aliases to nyx).
+    # Store design to build: nyx | ramen-ibuki | ikoka | a1-shabu (vikings aliases to nyx).
     [string]$Client = "nyx",
 
     # Optional explicit env file path (defaults to .env.<client>, then .env).
@@ -51,6 +52,17 @@ if ($normalized -match 'ramen|ibuki') {
             "assets/images/welcome_ikoka.png",
             "assets/images/ikoka_logo.png",
             "assets/images/ikoka_header.png"
+        )
+    }
+} elseif ($normalized -match 'shabu' -or $normalized -eq 'a1') {
+    $BrandKey = "a1-shabu"
+    $Brand = @{
+        DisplayName    = "A1 Shabu Shabu"
+        SplashLogo     = "assets/assets/images/a1_shabu_logo.png"
+        RequiredAssets = @(
+            "assets/images/a1_shabu.jpg",
+            "assets/images/a1_shabu_logo.png",
+            "assets/images/a1_shabu_menubg.jpg"
         )
     }
 } else {
