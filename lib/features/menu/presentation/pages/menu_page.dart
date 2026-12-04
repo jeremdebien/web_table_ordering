@@ -713,8 +713,9 @@ class _MenuPageState extends State<MenuPage> {
                                                   const double hPadding = 16;
                                                   const double crossSpacing = 12;
                                                   // Slightly > the real text block
-                                                  // (~100px) to leave a hair of slack.
-                                                  const double textBlock = 104;
+                                                  // (~100px + 18px details line) to
+                                                  // leave a hair of slack.
+                                                  const double textBlock = 122;
                                                   // Adaptive columns: 2 on standard
                                                   // phones, 3 on unfolded foldables /
                                                   // tablets (>= 540px), 4 on wide

@@ -129,6 +129,16 @@ class _AddItemBottomSheetState extends State<AddItemBottomSheet> {
 
   double get _unitPrice => _customization?.unitPrice ?? (widget.item.price as num).toDouble();
 
+  /// POS item_details; falls back to the description only when it is not just
+  /// the name again (local mode copies item_desc into both).
+  String? get _detailsText {
+    final item = widget.item;
+    if (item.details != null) return item.details;
+    final d = item.description?.toString().trim();
+    if (d == null || d.isEmpty || d == item.name.toString().trim()) return null;
+    return d;
+  }
+
   void _onCustomizationChanged(CustomizationResult result) {
     setState(() {
       _customization = result;
@@ -479,10 +489,10 @@ class _AddItemBottomSheetState extends State<AddItemBottomSheet> {
                             ),
 
                             // Description
-                            if (item.description != null && item.description!.toString().isNotEmpty) ...[
+                            if (_detailsText != null) ...[
                               const SizedBox(height: 10),
                               Text(
-                                item.description!,
+                                _detailsText!,
                                 style: TextStyle(
                                   fontSize: 14,
                                   height: 1.45,

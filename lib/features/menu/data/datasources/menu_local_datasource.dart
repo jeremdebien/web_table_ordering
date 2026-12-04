@@ -146,6 +146,7 @@ class LocalMenuDataSource implements MenuDataSource {
       'item_code': row['item_code'] ?? '',
       'item_name': row['item_desc'],
       'item_desc': row['item_desc'],
+      'item_details': row['item_details'],
       'item_status': row['item_status'],
       'is_available_in_web_table': row['is_available_in_web_table'],
       'is_staff_only': row['is_staff_only'],

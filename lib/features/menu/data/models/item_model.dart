@@ -6,6 +6,9 @@ class ItemModel {
   final String itemCode;
   final String name;
   final String? description;
+
+  /// POS `item.item_details`: optional longer text shown under the name.
+  final String? details;
   final bool isAvailable;
 
   /// Whether the item is shown on the customer-facing web ordering menu.
@@ -47,6 +50,7 @@ class ItemModel {
     required this.itemCode,
     required this.name,
     this.description,
+    this.details,
     this.isAvailable = false,
     this.isAvailableInWebTable = true,
     this.isStaffOnly = false,
@@ -78,6 +82,7 @@ class ItemModel {
       itemCode: json['item_code'] as String,
       name: json['item_name'] as String,
       description: json['item_desc'] as String?,
+      details: _nonEmpty(json['item_details']),
       isAvailable: (json['item_status'] as int?) == 1,
       // Missing/null => visible (default 1). Only an explicit 0 hides it.
       isAvailableInWebTable: (json['is_available_in_web_table'] as int?) != 0,
@@ -116,6 +121,7 @@ class ItemModel {
       itemCode: itemCode,
       name: name,
       description: description,
+      details: details,
       isAvailable: isAvailable ?? this.isAvailable,
       isAvailableInWebTable: isAvailableInWebTable ?? this.isAvailableInWebTable,
       isStaffOnly: isStaffOnly,
@@ -148,6 +154,7 @@ class ItemModel {
       'item_code': itemCode,
       'item_name': name,
       'item_desc': description,
+      'item_details': details,
       'item_status': isAvailable ? 1 : 0,
       'is_available_in_web_table': isAvailableInWebTable ? 1 : 0,
       'is_staff_only': isStaffOnly ? 1 : 0,
@@ -171,5 +178,10 @@ class ItemModel {
       'created_at': createdAt.toIso8601String(),
       'update_at': updatedAt?.toIso8601String(),
     };
+  }
+
+  static String? _nonEmpty(Object? v) {
+    final s = v?.toString().trim();
+    return (s == null || s.isEmpty) ? null : s;
   }
 }

@@ -100,6 +100,26 @@ class MenuItemCard extends StatelessWidget {
                       ),
                     ),
                   ),
+                  // Fixed 1-line slot for POS item_details; kept even when empty
+                  // so cards stay the same height and price rows align.
+                  SizedBox(
+                    height: 18,
+                    child: Align(
+                      alignment: Alignment.topLeft,
+                      child: item.details == null
+                          ? null
+                          : Text(
+                              item.details!,
+                              style: TextStyle(
+                                fontSize: 11.5,
+                                height: 1.3,
+                                color: Colors.grey.shade600,
+                              ),
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                            ),
+                    ),
+                  ),
                   const SizedBox(height: 8),
                   Row(
                     mainAxisAlignment: MainAxisAlignment.spaceBetween,
