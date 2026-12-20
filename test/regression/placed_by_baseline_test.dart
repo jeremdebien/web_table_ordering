@@ -57,6 +57,6 @@ void main() {
       f.writeAsStringSync(actual);
       return;
     }
-    expect(actual, f.readAsStringSync());
+    expect(actual, f.readAsStringSync().replaceAll('\r\n', '\n'));
   });
 }
