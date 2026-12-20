@@ -1,4 +1,3 @@
-import 'dart:convert';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:rxdart/rxdart.dart';
 import 'package:uuid/uuid.dart';
@@ -6,8 +5,8 @@ import '../../../../core/config/app_config.dart';
 import '../../../table_qr/data/table_qr_session.dart';
 import '../models/sales_order_model.dart';
 import '../models/sales_order_item_model.dart';
-import '../models/line_customization.dart';
 import 'orders_data_source.dart';
+import 'order_line_writes.dart';
 
 /// Local (self-hosted) orders backend targeting the local_supabase_migration
 /// schema: header `sales_order_2`, lines `sales_order_item`, ownership stamped
@@ -102,67 +101,19 @@ class LocalOrdersDataSource implements OrdersDataSource {
 
         final existingItems = List<Map<String, dynamic>>.from(existingItemsRes);
 
-        final updates = <Future>[];
-        final newRows = <Map<String, dynamic>>[];
-
-        for (final item in items) {
-          // Merge only into a line from the SAME device — different devices keep
-          // separate lines even with the same item/nickname/instructions.
-          final matchIndex = existingItems.indexWhere((existing) =>
-              existing['item_barcode'] == item.itemBarcode &&
-              (existing['customer_name'] ?? '') == item.nickname &&
-              (existing['web_device_id'] as String?) == item.webDeviceId &&
-              _normalizeInstructions(existing['special_instructions'] as String?) ==
-                  _normalizeInstructions(item.specialInstructions) &&
-              ((existing['note'] as String?)?.trim() ?? '') == (item.note?.trim() ?? '') &&
-              LineCustomization.fingerprint(existing['customization'] as String?) ==
-                  LineCustomization.fingerprint(item.customization));
-
-          if (matchIndex > -1) {
-            final validMatch = existingItems[matchIndex];
-            final oldQty = (validMatch['quantity'] as num).toDouble();
-            final newQty = oldQty + item.quantity;
-            final newAmount = newQty * item.amount;
-
-            updates.add(
-              _client
-                  .from('sales_order_item')
-                  .update({
-                    'quantity': newQty,
-                    'amount': newAmount,
-                    // Re-stamp so the newly-ordered delta routes to THIS send's
-                    // kitchen card rather than the original submission's.
-                    'kds_batch_id': batchId,
-                    'qr_token': ?qrToken,
-                  })
-                  .eq('order_item_id', validMatch['order_item_id']),
-            );
-
-            // Update local list in case of multiple items of same barcode in one batch
-            existingItems[matchIndex]['quantity'] = newQty;
-          } else {
-            newRows.add({
-              'pos_client_id': _posClientId,
-              'sales_order_id': salesOrderId,
-              'item_barcode': item.itemBarcode,
-              'quantity': item.quantity,
-              'amount': item.amount * item.quantity,
-              'item_modifiers': item.itemModifiers,
-              'is_disc_exempt': item.isDiscExempt,
-              'item_discount': item.itemDiscount,
-              'customer_name': item.nickname,
-              'web_device_id': item.webDeviceId,
-              'special_instructions': item.specialInstructions,
-              'note': item.note,
-              // POS product customization (consolidator 0082/0083); the KDS
-              // ingest + print_job triggers forward it to kitchen tickets.
-              'customization': ?item.customization,
-              'base_variant_barcode': ?item.baseVariantBarcode,
-              'kds_batch_id': batchId,
-              'qr_token': ?qrToken,
-            });
-          }
-        }
+        final plan = planLineWrites(
+          existingItems: existingItems,
+          items: items,
+          salesOrderId: salesOrderId,
+          posClientId: _posClientId,
+          batchId: batchId,
+          qrToken: qrToken,
+        );
+        final updates = <Future>[
+          for (final u in plan.updates)
+            _client.from('sales_order_item').update(u.values).eq('order_item_id', u.orderItemId),
+        ];
+        final newRows = plan.newRows;
 
         if (updates.isNotEmpty) {
           await Future.wait(updates);
@@ -373,30 +324,5 @@ class LocalOrdersDataSource implements OrdersDataSource {
     item['status'] = 'Accepted';
     item['nickname'] = row['customer_name'] ?? '';
     return item;
-  }
-}
-
-/// Canonical string form of a special-instructions JSON payload so two order
-/// lines are treated as "same instructions" only when their answers match
-/// (groups sorted by id, choices sorted). Null/empty both normalize to ''.
-String _normalizeInstructions(String? raw) {
-  if (raw == null || raw.trim().isEmpty) return '';
-  try {
-    final decoded = jsonDecode(raw);
-    if (decoded is! List) return raw;
-    final groups = decoded.map((g) {
-      final m = Map<String, dynamic>.from(g as Map);
-      final choices = (m['choices'] as List?)?.map((e) => e.toString()).toList() ?? <String>[];
-      choices.sort();
-      return {
-        'group_id': m['group_id'],
-        'choices': choices,
-        'free_text': (m['free_text'] as String?)?.trim() ?? '',
-      };
-    }).toList()
-      ..sort((a, b) => '${a['group_id']}'.compareTo('${b['group_id']}'));
-    return jsonEncode(groups);
-  } catch (_) {
-    return raw;
   }
 }

@@ -1,0 +1,75 @@
+{
+  "updates": [
+    {
+      "id": 11,
+      "amount": 700.0,
+      "kds_batch_id": "batch-1",
+      "qr_token": "tok",
+      "quantity": 7.0
+    },
+    {
+      "id": 12,
+      "amount": 100.0,
+      "kds_batch_id": "batch-1",
+      "qr_token": "tok",
+      "quantity": 2.0
+    },
+    {
+      "id": 11,
+      "amount": 800.0,
+      "kds_batch_id": "batch-1",
+      "qr_token": "tok",
+      "quantity": 8.0
+    }
+  ],
+  "newRows": [
+    {
+      "amount": 200.0,
+      "customer_name": "",
+      "is_disc_exempt": false,
+      "item_barcode": "A",
+      "item_discount": null,
+      "item_modifiers": null,
+      "kds_batch_id": "batch-1",
+      "note": null,
+      "pos_client_id": "pos-1",
+      "qr_token": "tok",
+      "quantity": 2,
+      "sales_order_id": 50,
+      "special_instructions": null,
+      "web_device_id": "dev-9"
+    },
+    {
+      "amount": 50.0,
+      "customer_name": "Ben",
+      "is_disc_exempt": false,
+      "item_barcode": "B",
+      "item_discount": null,
+      "item_modifiers": null,
+      "kds_batch_id": "batch-1",
+      "note": null,
+      "pos_client_id": "pos-1",
+      "qr_token": "tok",
+      "quantity": 1,
+      "sales_order_id": 50,
+      "special_instructions": null,
+      "web_device_id": "dev-2"
+    },
+    {
+      "amount": 100.0,
+      "customer_name": "",
+      "is_disc_exempt": false,
+      "item_barcode": "A",
+      "item_discount": null,
+      "item_modifiers": null,
+      "kds_batch_id": "batch-1",
+      "note": "no salt",
+      "pos_client_id": "pos-1",
+      "qr_token": "tok",
+      "quantity": 1,
+      "sales_order_id": 50,
+      "special_instructions": null,
+      "web_device_id": "dev-1"
+    }
+  ]
+}
