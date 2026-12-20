@@ -45,7 +45,13 @@ class OnlineMenuDataSource implements MenuDataSource {
 
   // Items
   @override
-  Future<List<ItemModel>> getItems({int? categoryId, bool includeStaffOnly = false}) async {
+  Future<List<ItemModel>> getItems({
+    int? categoryId,
+    bool includeStaffOnly = false,
+    int? menuGroupId,
+    List<String>? barcodes,
+  }) async {
+    // Menu groups are local-mode only, so [menuGroupId] is ignored here.
     // `is_staff_only` (migration 0080) is likewise not on the hosted schema yet,
     // so [includeStaffOnly] is ignored here.
     // Web-visibility flag `is_available_in_web_table` (migration 0046) is a
@@ -60,7 +66,11 @@ class OnlineMenuDataSource implements MenuDataSource {
     }
 
     final response = await query.order('item_name');
-    return (response as List).map((e) => ItemModel.fromJson(e)).toList();
+    final items = (response as List).map((e) => ItemModel.fromJson(e)).toList();
+    if (barcodes == null) return items;
+    // Kiosk custom selection: filter here rather than guess the hosted column.
+    final wanted = barcodes.toSet();
+    return items.where((i) => wanted.contains(i.barcode)).toList();
   }
 
   @override

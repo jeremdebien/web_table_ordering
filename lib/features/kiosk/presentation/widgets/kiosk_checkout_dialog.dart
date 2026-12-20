@@ -6,6 +6,8 @@ import '../../../../core/widgets/error_panel.dart';
 import '../../../orders/presentation/widgets/cart_summary.dart' show submitErrorFor;
 import '../../../orders/presentation/bloc/cart_bloc.dart';
 import '../../../table/data/datasources/table_data_source.dart';
+import '../../data/kiosk_device_settings.dart';
+import '../../data/kiosk_settings_repository.dart';
 
 /// What the kiosk checkout placed, for the success screen.
 class KioskOrderResult {
@@ -14,7 +16,8 @@ class KioskOrderResult {
   const KioskOrderResult({required this.tableName, required this.customerName});
 }
 
-/// Asks for the table and customer name, then submits the cart to that table
+/// Asks for the table and customer name (each per the device settings: a
+/// fixed table skips the table field; the name can be optional or off), then submits the cart to that table
 /// (appending to its open order if it has one). Resolves to the result on
 /// success, or null if cancelled.
 Future<KioskOrderResult?> showKioskCheckoutDialog(BuildContext context) {
@@ -41,6 +44,7 @@ class _KioskCheckoutDialogState extends State<_KioskCheckoutDialog> {
   final _formKey = GlobalKey<FormState>();
   final _tableController = TextEditingController();
   final _nameController = TextEditingController();
+  final KioskDeviceSettings _device = sl<KioskSettingsRepository>().current;
   bool _submitting = false;
   AppError? _error;
   String _errorTitle = '';
@@ -54,8 +58,11 @@ class _KioskCheckoutDialogState extends State<_KioskCheckoutDialog> {
 
   Future<void> _submit() async {
     if (_submitting || !_formKey.currentState!.validate()) return;
-    final tableInput = _tableController.text.trim();
-    final customerName = _nameController.text.trim();
+    final tableInput = _device.fixedTableName ?? _tableController.text.trim();
+    // Blank name (optional / off): fall back to the device name so the POS
+    // line still says where it came from.
+    final typedName = _device.customerName == CustomerNameMode.off ? '' : _nameController.text.trim();
+    final customerName = typedName.isNotEmpty ? typedName : (_device.deviceName ?? 'Kiosk');
     setState(() {
       _submitting = true;
       _error = null;
@@ -82,7 +89,7 @@ class _KioskCheckoutDialogState extends State<_KioskCheckoutDialog> {
       if (state.status == CartStatus.submitted) {
         Navigator.of(context).pop(KioskOrderResult(
           tableName: table.description,
-          customerName: customerName,
+          customerName: typedName,
         ));
       } else {
         final error = submitErrorFor(state.errorMessage);
@@ -103,7 +110,18 @@ class _KioskCheckoutDialogState extends State<_KioskCheckoutDialog> {
       final error = AppError.from(e);
       setState(() {
         _submitting = false;
-        if (error.kind == AppErrorKind.notFound) {
+        if (error.kind == AppErrorKind.notFound && _device.fixedTableName != null) {
+          _errorTitle = "This kiosk's table \"$tableInput\" is missing";
+          _error = const AppError(
+            kind: AppErrorKind.server,
+            code: 'TBL-03',
+            guestCause: "This kiosk can't send orders right now.",
+            staffCause: "The kiosk's fixed table no longer exists in the POS.",
+            guestSteps: ['Please ask our staff for help.'],
+            staffSteps: ['Open Device settings (tap the top-right corner 5 times) and pick an existing table.'],
+            retryable: false,
+          );
+        } else if (error.kind == AppErrorKind.notFound) {
           _errorTitle = 'Table "$tableInput" not found';
           _error = const AppError(
             kind: AppErrorKind.notFound,
@@ -164,6 +182,16 @@ class _KioskCheckoutDialogState extends State<_KioskCheckoutDialog> {
     );
   }
 
+  bool get _askName => _device.customerName != CustomerNameMode.off;
+
+  String get _subtitle {
+    final askTable = _device.fixedTableName == null;
+    if (askTable && _askName) return 'Tell us your table and name so we can bring your order to you.';
+    if (askTable) return 'Tell us your table so we can bring your order to you.';
+    if (_askName) return 'Tell us your name so we can call you when your order is ready.';
+    return 'Ready to send your order to the kitchen?';
+  }
+
   String? _required(String? value, String message) =>
       (value == null || value.trim().isEmpty) ? message : null;
 
@@ -196,7 +224,7 @@ class _KioskCheckoutDialogState extends State<_KioskCheckoutDialog> {
                 ),
                 const SizedBox(height: 8),
                 Text(
-                  'Tell us your table and name so we can bring your order to you.',
+                  _subtitle,
                   style: TextStyle(
                     color: Colors.white.withValues(alpha: 0.7),
                     fontSize: 13,
@@ -204,6 +232,7 @@ class _KioskCheckoutDialogState extends State<_KioskCheckoutDialog> {
                   ),
                 ),
                 const SizedBox(height: 20),
+                if (_device.fixedTableName == null) ...[
                 TextFormField(
                   controller: _tableController,
                   enabled: !_submitting,
@@ -214,16 +243,24 @@ class _KioskCheckoutDialogState extends State<_KioskCheckoutDialog> {
                   decoration: _decoration('Table name', 'e.g. C6'),
                   validator: (v) => _required(v, 'Please enter your table name'),
                 ),
-                const SizedBox(height: 14),
+                if (_askName) const SizedBox(height: 14),
+                ],
+                if (_askName)
                 TextFormField(
                   controller: _nameController,
                   enabled: !_submitting,
+                  autofocus: _device.fixedTableName != null,
                   textCapitalization: TextCapitalization.words,
                   textInputAction: TextInputAction.done,
                   onFieldSubmitted: (_) => _submit(),
                   style: const TextStyle(color: Colors.white, fontSize: 16),
-                  decoration: _decoration('Your name', 'e.g. Joshua M.'),
-                  validator: (v) => _required(v, 'Please enter your name'),
+                  decoration: _decoration(
+                    _device.customerName == CustomerNameMode.optional ? 'Your name (optional)' : 'Your name',
+                    'e.g. Joshua M.',
+                  ),
+                  validator: (v) => _device.customerName == CustomerNameMode.required
+                      ? _required(v, 'Please enter your name')
+                      : null,
                 ),
                 if (_error != null) ...[
                   const SizedBox(height: 14),
@@ -235,7 +272,7 @@ class _KioskCheckoutDialogState extends State<_KioskCheckoutDialog> {
                     icon: switch (_error!.code) {
                       'ORD-01' => Icons.call_split_rounded,
                       'ORD-02' => Icons.remove_shopping_cart_outlined,
-                      'TBL-02' => Icons.table_restaurant_outlined,
+                      'TBL-02' || 'TBL-03' => Icons.table_restaurant_outlined,
                       _ => ErrorPanel.iconFor(_error!.kind),
                     },
                     title: _errorTitle,

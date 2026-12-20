@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:flutter/foundation.dart' show listEquals;
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:equatable/equatable.dart';
 import '../../data/datasources/menu_data_source.dart';
@@ -8,6 +9,7 @@ import '../../data/models/category_model.dart';
 import '../../data/models/item_model.dart';
 import '../../domain/availability_snapshot.dart';
 import '../../domain/menu_ordering.dart';
+import '../../../kiosk/data/kiosk_settings_repository.dart';
 
 part 'menu_event.dart';
 part 'menu_state.dart';
@@ -23,7 +25,16 @@ class MenuBloc extends Bloc<MenuEvent, MenuState> {
   Timer? _itemChangesDebounce;
   Timer? _availabilityTicker;
 
-  MenuBloc(this._menuDataSource) : super(const MenuInitial()) {
+  /// Kiosk build only: this device's settings (its own menu group).
+  final KioskSettingsRepository? _kioskSettings;
+  int? _deviceMenuGroupId;
+  List<String>? _deviceBarcodes;
+
+  MenuBloc(this._menuDataSource, {KioskSettingsRepository? kioskSettings})
+      : _kioskSettings = kioskSettings,
+        _deviceMenuGroupId = kioskSettings?.current.menuGroupId,
+        _deviceBarcodes = kioskSettings?.current.customItemBarcodes,
+        super(const MenuInitial()) {
     on<LoadMenu>(_onLoadMenu);
     on<SelectDepartment>(_onSelectDepartment);
     on<SelectCategory>(_onSelectCategory);
@@ -36,6 +47,19 @@ class MenuBloc extends Bloc<MenuEvent, MenuState> {
       _itemChangesDebounce = Timer(const Duration(seconds: 1), () => add(const ItemsChanged()));
     });
     _availabilityTicker = Timer.periodic(const Duration(minutes: 1), (_) => add(const AvailabilityTick()));
+    _kioskSettings?.settings.addListener(_onKioskSettingsChanged);
+  }
+
+  /// Staff picked another menu for this kiosk: reload with it.
+  void _onKioskSettingsChanged() {
+    final current = _kioskSettings!.current;
+    final barcodes = current.customItemBarcodes;
+    final sameBarcodes = (barcodes == null && _deviceBarcodes == null) ||
+        (barcodes != null && _deviceBarcodes != null && listEquals(barcodes, _deviceBarcodes));
+    if (current.menuGroupId == _deviceMenuGroupId && sameBarcodes) return;
+    _deviceMenuGroupId = current.menuGroupId;
+    _deviceBarcodes = barcodes;
+    if (state is MenuLoaded || state is MenuError) add(LoadMenu());
   }
 
   /// Minute precision: schedule rules are HH:mm, so a coarser clock keeps the
@@ -87,7 +111,11 @@ class MenuBloc extends Bloc<MenuEvent, MenuState> {
     final results = await Future.wait([
       _menuDataSource.getDepartments(),
       _menuDataSource.getCategories(),
-      _menuDataSource.getItems(includeStaffOnly: _isStaff),
+      _menuDataSource.getItems(
+        includeStaffOnly: _isStaff,
+        menuGroupId: _deviceMenuGroupId,
+        barcodes: _deviceBarcodes,
+      ),
       _menuDataSource.getAvailabilitySnapshot(),
     ]);
 
@@ -96,8 +124,12 @@ class MenuBloc extends Bloc<MenuEvent, MenuState> {
     final items = results[2] as List<ItemModel>;
     final availability = results[3] as AvailabilitySnapshot;
 
-    // Filter by isAvailableInWebTable
-    categories = categories.where((c) => c.isAvailableInWebTable == true).toList();
+    // Filter by isAvailableInWebTable. A kiosk's own menu group is a full
+    // override (it may use any POS item), so the web category flag doesn't
+    // apply there (same for a custom item selection); empty categories are still dropped below.
+    if (_deviceMenuGroupId == null && _deviceBarcodes == null) {
+      categories = categories.where((c) => c.isAvailableInWebTable == true).toList();
+    }
 
     // Build department lookup map for hierarchical sorting
     final Map<int, DepartmentModel> deptById = {
@@ -154,6 +186,7 @@ class MenuBloc extends Bloc<MenuEvent, MenuState> {
 
   @override
   Future<void> close() {
+    _kioskSettings?.settings.removeListener(_onKioskSettingsChanged);
     _itemChangesSub?.cancel();
     _itemChangesDebounce?.cancel();
     _availabilityTicker?.cancel();

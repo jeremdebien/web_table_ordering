@@ -10,6 +10,9 @@ class MenuItemCard extends StatelessWidget {
   // POS sold out / outside its schedule ('Sold out', 'Not available now'): the
   // card is dimmed, badged and can't be tapped, like the POS grid.
   final String? unavailableReason;
+  // Kiosk device display options; the slots stay so card heights don't change.
+  final bool hidePrice;
+  final bool hideDetails;
 
   const MenuItemCard({
     super.key,
@@ -17,6 +20,8 @@ class MenuItemCard extends StatelessWidget {
     required this.onTap,
     this.showStaffBadge = false,
     this.unavailableReason,
+    this.hidePrice = false,
+    this.hideDetails = false,
   });
 
   @override
@@ -106,7 +111,7 @@ class MenuItemCard extends StatelessWidget {
                     height: 18,
                     child: Align(
                       alignment: Alignment.topLeft,
-                      child: item.details == null
+                      child: hideDetails || item.details == null
                           ? null
                           : Text(
                               item.details!,
@@ -125,7 +130,7 @@ class MenuItemCard extends StatelessWidget {
                     mainAxisAlignment: MainAxisAlignment.spaceBetween,
                     children: [
                       Text(
-                        '₱${item.price.toStringAsFixed(0)}',
+                        hidePrice ? '' : '₱${item.price.toStringAsFixed(0)}',
                         style: const TextStyle(
                           fontSize: 16,
                           fontWeight: FontWeight.bold,

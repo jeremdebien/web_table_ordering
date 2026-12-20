@@ -11,7 +11,17 @@ abstract class MenuDataSource {
   Future<List<DepartmentModel>> getDepartments();
   Future<List<CategoryModel>> getCategories({int? departmentId});
   /// [includeStaffOnly]: also return `is_staff_only` items (staff logged in).
-  Future<List<ItemModel>> getItems({int? categoryId, bool includeStaffOnly = false});
+  ///
+  /// [menuGroupId] (kiosk device setting) shows that menu group instead of the
+  /// store menu. If the group no longer exists, the store menu is used.
+  /// [barcodes] (kiosk custom selection) shows exactly those items instead,
+  /// regardless of web curation or menu groups.
+  Future<List<ItemModel>> getItems({
+    int? categoryId,
+    bool includeStaffOnly = false,
+    int? menuGroupId,
+    List<String>? barcodes,
+  });
   String getItemImageUrl(String imagePath);
 
   // ── POS item availability ──────────────────────────────────────────────────

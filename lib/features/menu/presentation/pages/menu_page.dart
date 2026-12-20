@@ -20,6 +20,8 @@ import '../../data/models/item_model.dart';
 import '../../../../features/orders/presentation/widgets/cart_summary.dart';
 import '../widgets/menu_item_card.dart';
 import '../widgets/add_item_bottom_sheet.dart';
+import '../../../kiosk/data/kiosk_device_settings.dart';
+import '../../../kiosk/data/kiosk_settings_repository.dart';
 
 class MenuPage extends StatefulWidget {
   /// Android self-order kiosk: no table context, no nickname prompt. The table
@@ -57,6 +59,14 @@ class _MenuPageState extends State<MenuPage> {
   // Per-item cache of POS customization option groups (page lifetime).
   final Map<String, List<OptionGroup>> _customizationCache = {};
 
+  /// Kiosk device display settings; defaults everywhere else.
+  KioskDeviceSettings get _device =>
+      widget.kiosk ? sl<KioskSettingsRepository>().current : KioskDeviceSettings.defaults;
+
+  void _onDeviceSettingsChanged() {
+    if (mounted) setState(() {});
+  }
+
   AssetImage get _heroImage => BrandConfig.current.menuHeroImage;
   // Hero height / width, read from the decoded asset so the header follows
   // whatever image is used. Null until the image has been decoded.
@@ -71,7 +81,10 @@ class _MenuPageState extends State<MenuPage> {
   void initState() {
     super.initState();
     _heroStream = _heroImage.resolve(ImageConfiguration.empty)..addListener(_heroListener);
-    if (widget.kiosk) return;
+    if (widget.kiosk) {
+      sl<KioskSettingsRepository>().settings.addListener(_onDeviceSettingsChanged);
+      return;
+    }
     // Before the first load, so staff never see a device-filtered list first.
     context.read<CartBloc>().add(SetShowAllOrders(_canViewAllOrders(context.read<AuthBloc>().state)));
     _loadActiveOrder();
@@ -150,6 +163,9 @@ class _MenuPageState extends State<MenuPage> {
 
   @override
   void dispose() {
+    if (widget.kiosk) {
+      sl<KioskSettingsRepository>().settings.removeListener(_onDeviceSettingsChanged);
+    }
     _debounceTimer?.cancel();
     _heroStream?.removeListener(_heroListener);
     _searchController.dispose();
@@ -343,6 +359,13 @@ class _MenuPageState extends State<MenuPage> {
                               ? _selectedSearchCategoryId
                               : null;
 
+                          // Kiosk device setting: drop the pill bar (by default
+                          // when the menu has a single category); the category
+                          // title below still names what's shown.
+                          final device = _device;
+                          final showCategoryBar = device.showsCategoryBar(state.categories.length);
+                          final double headerBottom = showCategoryBar ? 134 : 76;
+
                           // Staff: mark categories that contain staff-only items.
                           final Set<int> staffCategoryIds = _showStaffItems
                               ? {for (final i in state.items) if (i.isStaffOnly) i.categoryId}
@@ -385,7 +408,7 @@ class _MenuPageState extends State<MenuPage> {
                                 elevation: 2,
                                 automaticallyImplyLeading: false,
                                 toolbarHeight: 0,
-                                expandedHeight: heroHeight + 134,
+                                expandedHeight: heroHeight + headerBottom,
                                 flexibleSpace: FlexibleSpaceBar(
                                   collapseMode: CollapseMode.parallax,
                                   background: Stack(
@@ -473,7 +496,7 @@ class _MenuPageState extends State<MenuPage> {
                                   ),
                                 ),
                                 bottom: PreferredSize(
-                                  preferredSize: const Size.fromHeight(134),
+                                  preferredSize: Size.fromHeight(headerBottom),
                                   child: Container(
                                     decoration: const BoxDecoration(
                                       color: Color(0xFFFAF7F2),
@@ -555,6 +578,7 @@ class _MenuPageState extends State<MenuPage> {
                                             ),
                                           ),
                                         ),
+                                        if (showCategoryBar) ...[
                                         const SizedBox(height: 16),
                                         // Category Pills with smooth AnimatedSize transition
                                         AnimatedSize(
@@ -631,6 +655,7 @@ class _MenuPageState extends State<MenuPage> {
                                                   ),
                                                 ),
                                         ),
+                                        ],
                                         const SizedBox(height: 14),
                                       ],
                                     ),
@@ -720,9 +745,10 @@ class _MenuPageState extends State<MenuPage> {
                                                   // phones, 3 on unfolded foldables /
                                                   // tablets (>= 540px), 4 on wide
                                                   // desktop viewports (>= 840px).
-                                                  final int columns = constraints.crossAxisExtent >= 840
-                                                      ? 4
-                                                      : (constraints.crossAxisExtent >= 500 ? 3 : 2);
+                                                  final int columns = device.gridColumns ??
+                                                      (constraints.crossAxisExtent >= 840
+                                                          ? 4
+                                                          : (constraints.crossAxisExtent >= 500 ? 3 : 2));
                                                   final double itemWidth =
                                                       (constraints.crossAxisExtent -
                                                               hPadding * 2 -
@@ -747,6 +773,8 @@ class _MenuPageState extends State<MenuPage> {
                                                         item: item,
                                                         showStaffBadge: _showStaffItems && item.isStaffOnly == true,
                                                         unavailableReason: state.unavailableReason(item),
+                                                        hidePrice: device.hidePrices,
+                                                        hideDetails: device.hideDescriptions,
                                                         onTap: () => _showAddItemConfirmation(
                                                           context,
                                                           item,

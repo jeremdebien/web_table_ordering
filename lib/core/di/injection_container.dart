@@ -7,6 +7,7 @@ import '../services/billed_order_config_service.dart';
 import '../services/service_charge_config_service.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import '../config/app_config.dart';
+import '../config/app_variant.dart';
 import '../../features/menu/data/datasources/menu_data_source.dart';
 import '../../features/menu/data/datasources/menu_online_datasource.dart';
 import '../../features/menu/data/datasources/menu_local_datasource.dart';
@@ -27,6 +28,7 @@ import '../../features/auth/data/datasources/local_user_data_source.dart';
 import '../../features/auth/data/datasources/online_user_data_source.dart';
 import '../../features/auth/presentation/bloc/auth_bloc.dart';
 import '../../features/table_qr/data/table_qr_session.dart';
+import '../../features/kiosk/data/kiosk_settings_repository.dart';
 
 final sl = GetIt.instance;
 
@@ -44,8 +46,9 @@ Future<void> init() async {
   sl.registerLazySingleton(() => BilledOrderConfigService(sl()));
   sl.registerLazySingleton(() => ServiceChargeConfigService(sl()));
   sl.registerLazySingleton(() => TableQrSession(sl(), sl()));
+  sl.registerLazySingleton(() => KioskSettingsRepository(sl()));
   // Features - Home
-  sl.registerLazySingleton(() => MenuBloc(sl()));
+  sl.registerLazySingleton(() => MenuBloc(sl(), kioskSettings: AppVariant.current == AppVariant.kiosk ? sl() : null));
 
   // Use cases
 

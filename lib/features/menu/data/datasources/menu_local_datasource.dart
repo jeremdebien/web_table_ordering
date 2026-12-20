@@ -77,12 +77,31 @@ class LocalMenuDataSource implements MenuDataSource {
   }
 
   @override
-  Future<List<ItemModel>> getItems({int? categoryId, bool includeStaffOnly = false}) async {
+  Future<List<ItemModel>> getItems({
+    int? categoryId,
+    bool includeStaffOnly = false,
+    int? menuGroupId,
+    List<String>? barcodes,
+  }) async {
+    // Kiosk custom selection: exactly these items, ignoring web curation and
+    // menu groups. POS hidden/disabled items still drop out.
+    if (barcodes != null) {
+      if (barcodes.isEmpty) return [];
+      var custom = _client.from('item').select().eq('item_status', 1).or(_notHidden).inFilter('barcode', barcodes);
+      if (categoryId != null) custom = custom.eq('category', categoryId);
+      final rows = await custom.order('item_desc');
+      return (rows as List).map((row) => _mapItemRow(row)).toList();
+    }
+
     // Live-override resolution (migration 0052): if a menu group is active, it is
     // the source of truth -- show only its enabled barcodes. With NO active
     // group, fall back to the per-item `is_available_in_web_table` flag
     // (migration 0047) so the menu keeps working before any group is created.
-    final activeId = await _activeMenuGroupId();
+    // A kiosk's own menu group (device setting) wins over the store's active
+    // group; a deleted one falls back to the store menu.
+    final deviceGroupId =
+        menuGroupId != null && await menuGroupExists(menuGroupId) ? menuGroupId : null;
+    final activeId = deviceGroupId ?? await _activeMenuGroupId();
 
     var query = _client.from('item').select().eq('item_status', 1).or(_notHidden);
 
@@ -432,6 +451,12 @@ class LocalMenuDataSource implements MenuDataSource {
   }
 
   // ── Menu groups (migration 0052) ───────────────────────────────────────────
+
+  /// Whether menu group [id] still exists (a kiosk may point at a deleted one).
+  Future<bool> menuGroupExists(int id) async {
+    final row = await _client.from('menu_group').select('id').eq('id', id).maybeSingle();
+    return row != null;
+  }
 
   /// Id of the single active group, or null if none is active.
   Future<int?> _activeMenuGroupId() async {
