@@ -7,6 +7,7 @@ import '../models/sales_order_model.dart';
 import '../models/sales_order_item_model.dart';
 import 'orders_data_source.dart';
 import 'order_line_writes.dart';
+import '../order_source_provider.dart';
 
 /// Local (self-hosted) orders backend targeting the local_supabase_migration
 /// schema: header `sales_order_2`, lines `sales_order_item`, ownership stamped
@@ -15,8 +16,35 @@ import 'order_line_writes.dart';
 class LocalOrdersDataSource implements OrdersDataSource {
   final SupabaseClient _client;
   final TableQrSession _qrSession;
+  final OrderSourceProvider _source;
 
-  LocalOrdersDataSource(this._client, this._qrSession);
+  LocalOrdersDataSource(this._client, this._qrSession, {OrderSourceProvider? source})
+      : _source = source ?? OrderSourceProvider.fromDevice();
+
+  /// True once the consolidator rejected the placed_* columns (0101 not
+  /// applied): later sends leave them out until the app reloads.
+  static bool _placedColumnsMissing = false;
+
+  static bool _isMissingPlacedColumn(Object e) {
+    final s = e.toString();
+    return s.contains('placed_') && (s.contains('PGRST204') || s.contains('42703') || s.contains('column'));
+  }
+
+  static Map<String, dynamic> _withoutPlaced(Map<String, dynamic> row) =>
+      {for (final e in row.entries) if (!e.key.startsWith('placed_')) e.key: e.value};
+
+  /// Runs [write] with the placed_* columns; if the server lacks them, once
+  /// more without (the failed call saved nothing).
+  Future<void> _writeWithPlaced(Future<void> Function(bool withPlaced) write) async {
+    if (_placedColumnsMissing) return write(false);
+    try {
+      await write(true);
+    } catch (e) {
+      if (!_isMissingPlacedColumn(e)) rethrow;
+      _placedColumnsMissing = true;
+      await write(false);
+    }
+  }
 
   String get _posClientId => AppConfig.posClientId;
   int get _orderType => AppConfig.orderTypeCode;
@@ -108,19 +136,23 @@ class LocalOrdersDataSource implements OrdersDataSource {
           posClientId: _posClientId,
           batchId: batchId,
           qrToken: qrToken,
+          placed: _source.current().toColumns(),
         );
-        final updates = <Future>[
-          for (final u in plan.updates)
-            _client.from('sales_order_item').update(u.values).eq('order_item_id', u.orderItemId),
-        ];
-        final newRows = plan.newRows;
 
-        if (updates.isNotEmpty) {
-          await Future.wait(updates);
+        if (plan.updates.isNotEmpty) {
+          await Future.wait([
+            for (final u in plan.updates)
+              _writeWithPlaced((withPlaced) => _client
+                  .from('sales_order_item')
+                  .update(withPlaced ? u.values : _withoutPlaced(u.values))
+                  .eq('order_item_id', u.orderItemId)),
+          ]);
         }
 
-        if (newRows.isNotEmpty) {
-          await _client.from('sales_order_item').insert(newRows);
+        if (plan.newRows.isNotEmpty) {
+          await _writeWithPlaced((withPlaced) => _client
+              .from('sales_order_item')
+              .insert(withPlaced ? plan.newRows : [for (final r in plan.newRows) _withoutPlaced(r)]));
         }
       }
     } on SplitTableException {

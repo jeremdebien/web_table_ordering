@@ -19,6 +19,9 @@ class LineWritePlan {
   const LineWritePlan(this.updates, this.newRows);
 }
 
+/// [placed] is the sender's sales_order_item columns (OrderSource.toColumns),
+/// added to every bump and insert; empty leaves them out.
+///
 /// Mutates [existingItems] quantities as it goes, so several cart lines of the
 /// same item in one batch stack correctly (same as before the extraction).
 LineWritePlan planLineWrites({
@@ -28,6 +31,7 @@ LineWritePlan planLineWrites({
   required String posClientId,
   required String batchId,
   String? qrToken,
+  Map<String, dynamic> placed = const {},
 }) {
   final updates = <LineUpdate>[];
   final newRows = <Map<String, dynamic>>[];
@@ -58,6 +62,8 @@ LineWritePlan planLineWrites({
         // kitchen card rather than the original submission's.
         'kds_batch_id': batchId,
         'qr_token': ?qrToken,
+        // Who sent this round (0101), for the kitchen slip's Placed By line.
+        ...placed,
       }));
 
       // Update local list in case of multiple items of same barcode in one batch
@@ -82,6 +88,7 @@ LineWritePlan planLineWrites({
         'base_variant_barcode': ?item.baseVariantBarcode,
         'kds_batch_id': batchId,
         'qr_token': ?qrToken,
+        ...placed,
       });
     }
   }
