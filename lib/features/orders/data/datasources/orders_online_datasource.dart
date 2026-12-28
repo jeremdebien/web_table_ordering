@@ -187,6 +187,10 @@ class OnlineOrdersDataSource implements OrdersDataSource {
   }
 
   @override
+  Future<void> closeTableOrder({required int tableId, required int salesOrderId}) =>
+      updatePaymentStatus(tableId: tableId, status: 2, salesOrderId: salesOrderId);
+
+  @override
   Future<void> cancelTableOrder(int salesOrderId) {
     throw UnimplementedError('Cancelling a table is only available in local mode.');
   }

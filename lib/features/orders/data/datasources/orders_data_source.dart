@@ -57,9 +57,14 @@ abstract class OrdersDataSource {
   /// cancelled/already-completed rows are left untouched.
   Future<void> completeKdsForSalesOrder(int salesOrderId);
 
+  /// Marks an open order as paid / closed (`payment_status = 2`) on a staff
+  /// member's request. Local mode goes through the `web_close_table_order` RPC
+  /// (consolidator migration 0104), which also writes the Audit Trail row.
+  Future<void> closeTableOrder({required int tableId, required int salesOrderId});
+
   /// Cancels (voids) an open order, mirroring the POS "Cancel Table": deletes
   /// its items and header and un-combines joined orders, via the
-  /// `web_cancel_table_order` RPC (migration 0081). The KDS delete trigger
+  /// `web_cancel_table_order` RPC (migration 0081; 0104 adds the Audit Trail row). The KDS delete trigger
   /// cancels the kitchen lines and prints cancel slips. Local-mode only.
   Future<void> cancelTableOrder(int salesOrderId);
 

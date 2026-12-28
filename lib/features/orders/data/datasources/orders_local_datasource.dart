@@ -1,7 +1,9 @@
+import 'package:get_it/get_it.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:rxdart/rxdart.dart';
 import 'package:uuid/uuid.dart';
 import '../../../../core/config/app_config.dart';
+import '../../../auth/data/auth_session_store.dart';
 import '../../../table_qr/data/table_qr_session.dart';
 import '../models/sales_order_model.dart';
 import '../models/sales_order_item_model.dart';
@@ -18,8 +20,37 @@ class LocalOrdersDataSource implements OrdersDataSource {
   final TableQrSession _qrSession;
   final OrderSourceProvider _source;
 
-  LocalOrdersDataSource(this._client, this._qrSession, {OrderSourceProvider? source})
-      : _source = source ?? OrderSourceProvider.fromDevice();
+  /// The logged-in staff user, for the Audit Trail. Not [OrderSource.userId]:
+  /// that is null on a kiosk even with staff logged in.
+  final int? Function() _staffId;
+
+  LocalOrdersDataSource(this._client, this._qrSession, {OrderSourceProvider? source, int? Function()? staffId})
+      : _source = source ?? OrderSourceProvider.fromDevice(),
+        _staffId = staffId ?? _sessionStaffId;
+
+  static int? _sessionStaffId() {
+    try {
+      return GetIt.instance<AuthSessionStore>().read()?.id;
+    } catch (_) {
+      return null;
+    }
+  }
+
+  /// Runs a staff action through its audited RPC (consolidator migration 0104).
+  /// Only when the server does not have that function, runs [legacy] instead;
+  /// every other failure surfaces.
+  Future<void> _auditedStaffRpc(String function, int salesOrderId, Future<void> Function() legacy) async {
+    try {
+      await _client.rpc(function, params: {
+        'p_sales_order_id': salesOrderId,
+        'p_staff_id': _staffId(),
+        'p_client_id': _posClientId,
+      });
+    } on PostgrestException catch (e) {
+      if (e.code != 'PGRST202') rethrow;
+      await legacy();
+    }
+  }
 
   /// True once the consolidator rejected the placed_* columns (0101 not
   /// applied): later sends leave them out until the app reloads.
@@ -193,9 +224,26 @@ class LocalOrdersDataSource implements OrdersDataSource {
   }
 
   @override
+  Future<void> closeTableOrder({required int tableId, required int salesOrderId}) async {
+    try {
+      await _auditedStaffRpc(
+        'web_close_table_order',
+        salesOrderId,
+        () => updatePaymentStatus(tableId: tableId, status: 2, salesOrderId: salesOrderId),
+      );
+    } catch (e) {
+      throw Exception('Failed to close table order: $e');
+    }
+  }
+
+  @override
   Future<void> cancelTableOrder(int salesOrderId) async {
     try {
-      await _client.rpc('web_cancel_table_order', params: {'p_sales_order_id': salesOrderId});
+      await _auditedStaffRpc(
+        'web_cancel_table_order',
+        salesOrderId,
+        () => _client.rpc('web_cancel_table_order', params: {'p_sales_order_id': salesOrderId}),
+      );
     } catch (e) {
       throw Exception('Failed to cancel table order: $e');
     }

@@ -83,11 +83,12 @@ class ClearOrdersBloc extends Bloc<ClearOrdersEvent, ClearOrdersState> {
     if (s is! ClearOrdersLoaded || s.isClearing) return;
     emit(s.copyWith(isClearing: true, clearError: null));
     try {
-      await _ordersDataSource.updatePaymentStatus(
-        tableId: event.tableId,
-        status: 2, // paid / closed
-        salesOrderId: event.salesOrderId,
-      );
+      final salesOrderId = event.salesOrderId;
+      if (salesOrderId != null) {
+        await _ordersDataSource.closeTableOrder(tableId: event.tableId, salesOrderId: salesOrderId);
+      } else {
+        await _ordersDataSource.updatePaymentStatus(tableId: event.tableId, status: 2); // paid / closed
+      }
       // Also complete this order's still-open KDS cards so the kitchen board
       // clears with the table. Best-effort: a KDS hiccup must not leave the
       // table stuck open (payment_status is already settled above).

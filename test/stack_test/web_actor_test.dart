@@ -10,6 +10,8 @@
 //   {"op":"order", "table":2, "guests":2, "source":"qr",
 //    "lines":[{"barcode":"10121","qty":1,"amount":610,"note":"No onions","name":"Guest A"}]}
 //   {"op":"summary", "table":2}     // enqueue_order_summary for the table's open order
+//   {"op":"cancel", "table":2, "staff":1}  // staff cancels the table's open order
+//   {"op":"close", "table":2, "staff":1}   // staff marks it as paid
 library;
 
 import 'dart:convert';
@@ -57,7 +59,7 @@ void main() {
         case 'order':
           final source = (step['source'] as String?) ?? 'qr';
           final ds = LocalOrdersDataSource(sb, TableQrSession(prefs, sb),
-              source: OrderSourceProvider(() => OrderSource(source, label: step['label'] as String?)));
+              source: OrderSourceProvider(() => OrderSource(source, label: step['label'] as String?, userId: step['staff'] as int?)));
           await ds.submitSalesOrder(
             tableId: step['table'] as int,
             guestCount: (step['guests'] as int?) ?? 1,
@@ -82,6 +84,19 @@ void main() {
               .eq('payment_status', 0)
               .single();
           await sb.rpc('enqueue_order_summary', params: {'p_sales_order_id': row['sales_order_id']});
+
+        case 'cancel':
+        case 'close':
+          final table = step['table'] as int;
+          final row = await sb
+              .from('sales_order_2')
+              .select('sales_order_id')
+              .eq('table_id', table)
+              .eq('payment_status', 0)
+              .single();
+          final id = row['sales_order_id'] as int;
+          final ds = LocalOrdersDataSource(sb, TableQrSession(prefs, sb), staffId: () => step['staff'] as int?);
+          await (op == 'cancel' ? ds.cancelTableOrder(id) : ds.closeTableOrder(tableId: table, salesOrderId: id));
 
         default:
           fail('unknown web step op: $op');
